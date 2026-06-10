@@ -16,7 +16,7 @@ class ProspectController extends Controller
     {
         return Inertia::render('prospects/index', [
             'prospects' => BusinessLead::query()
-                ->with(['createdByUser:id,name'])
+                ->with(['assignedToUser:id,name', 'callerUser:id,name', 'createdByUser:id,name'])
                 ->where('status', 'prospect_added')
                 ->latest('updated_at')
                 ->get()
@@ -48,6 +48,8 @@ class ProspectController extends Controller
 
     public function edit(BusinessLead $prospect): Response
     {
+        $prospect->load(['assignedToUser:id,name', 'callerUser:id,name', 'createdByUser:id,name']);
+
         return Inertia::render('prospects/edit', [
             'lead' => $this->leadPayload($prospect),
             'users' => $this->users(),

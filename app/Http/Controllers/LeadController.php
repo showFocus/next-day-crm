@@ -17,7 +17,7 @@ class LeadController extends Controller
     {
         return Inertia::render('leads/index', [
             'leads' => BusinessLead::query()
-                ->with(['callerUser:id,name', 'createdByUser:id,name'])
+                ->with(['assignedToUser:id,name', 'callerUser:id,name', 'createdByUser:id,name'])
                 ->whereIn('status', ['ready_to_call', 'introduced', 'not_interested'])
                 ->latest('updated_at')
                 ->get()
@@ -51,6 +51,8 @@ class LeadController extends Controller
 
     public function edit(BusinessLead $lead): Response
     {
+        $lead->load(['assignedToUser:id,name', 'callerUser:id,name', 'createdByUser:id,name']);
+
         return Inertia::render('leads/edit', [
             'lead' => $this->leadPayload($lead),
             'users' => $this->users(),

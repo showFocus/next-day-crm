@@ -16,7 +16,7 @@ class AppointmentController extends Controller
     {
         return Inertia::render('appointments/index', [
             'appointments' => BusinessLead::query()
-                ->with(['assignedToUser:id,name', 'callerUser:id,name'])
+                ->with(['assignedToUser:id,name', 'callerUser:id,name', 'createdByUser:id,name'])
                 ->whereIn('status', ['follow_up_booked', 'meeting_completed'])
                 ->latest('appointment_at')
                 ->latest('updated_at')
@@ -49,6 +49,8 @@ class AppointmentController extends Controller
 
     public function edit(BusinessLead $appointment): Response
     {
+        $appointment->load(['assignedToUser:id,name', 'callerUser:id,name', 'createdByUser:id,name']);
+
         return Inertia::render('appointments/edit', [
             'lead' => $this->leadPayload($appointment),
             'users' => $this->users(),

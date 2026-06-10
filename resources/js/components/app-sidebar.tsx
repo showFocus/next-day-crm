@@ -1,14 +1,12 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
-    BookOpen,
-    Building2,
     CalendarCheck,
-    FolderGit2,
+    ClipboardList,
     LayoutGrid,
     PhoneCall,
+    Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -23,46 +21,58 @@ import {
 import { dashboard } from '@/routes';
 import { index as appointmentsIndex } from '@/routes/appointments';
 import { index as leadsIndex } from '@/routes/leads';
-import { index as prospectsIndex } from '@/routes/prospects';
+import { index as queueIndex } from '@/routes/queue';
+import { index as usersIndex } from '@/routes/users';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-    {
-        title: 'Prospects',
-        href: prospectsIndex(),
-        icon: Building2,
-    },
-    {
-        title: 'Leads',
-        href: leadsIndex(),
-        icon: PhoneCall,
-    },
-    {
-        title: 'Appointments',
-        href: appointmentsIndex(),
-        icon: CalendarCheck,
-    },
-];
-
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
-    },
-];
-
 export function AppSidebar() {
+    const { auth } = usePage().props;
+    const user = auth.user;
+
+    const mainNavItems: NavItem[] = [
+        ...(user?.role === 'admin'
+            ? [
+                  {
+                      title: 'Dashboard',
+                      href: dashboard(),
+                      icon: LayoutGrid,
+                  },
+              ]
+            : []),
+        {
+            title: 'Leads',
+            href: leadsIndex(),
+            icon: ClipboardList,
+        },
+        ...(user?.role === 'admin' || user?.role === 'setter'
+            ? [
+                  {
+                      title: 'Queue',
+                      href: queueIndex(),
+                      icon: PhoneCall,
+                  },
+              ]
+            : []),
+        ...(user?.role === 'admin' || user?.role === 'field_rep'
+            ? [
+                  {
+                      title: 'Appointments',
+                      href: appointmentsIndex(),
+                      icon: CalendarCheck,
+                  },
+              ]
+            : []),
+        ...(user?.role === 'admin'
+            ? [
+                  {
+                      title: 'Users',
+                      href: usersIndex(),
+                      icon: Users,
+                  },
+              ]
+            : []),
+    ];
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -82,7 +92,6 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>
