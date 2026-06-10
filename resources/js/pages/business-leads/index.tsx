@@ -29,6 +29,8 @@ type BusinessLead = {
     appointment_at: string | null;
     last_contacted_at: string | null;
     notes: string | null;
+    caller_user_id: number | null;
+    caller_user_name: string | null;
     assigned_to_user_id: number | null;
     assigned_to_user_name: string | null;
     created_by_user_name: string | null;
@@ -76,7 +78,7 @@ export default function BusinessLeadIndex({
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <Heading
                         title="Business leads"
-                        description="Capture prospects, book BDM follow-ups, and keep the next action visible."
+                        description="Team A sources prospects, Team B books follow-ups, and Team C handles the meeting."
                     />
 
                     <div className="grid min-w-full grid-cols-2 gap-3 sm:grid-cols-3 lg:min-w-96">
@@ -190,7 +192,28 @@ export default function BusinessLeadIndex({
                                     </Field>
 
                                     <Field
-                                        label="BDM owner"
+                                        label="Team B caller"
+                                        error={errors.caller_user_id}
+                                    >
+                                        <select
+                                            className={selectClassName}
+                                            name="caller_user_id"
+                                            defaultValue=""
+                                        >
+                                            <option value="">Unassigned</option>
+                                            {users.map((user) => (
+                                                <option
+                                                    key={user.id}
+                                                    value={user.id}
+                                                >
+                                                    {user.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+
+                                    <Field
+                                        label="Team C meeting owner"
                                         error={errors.assigned_to_user_id}
                                     >
                                         <select
@@ -214,7 +237,7 @@ export default function BusinessLeadIndex({
                                         <select
                                             className={selectClassName}
                                             name="status"
-                                            defaultValue="new"
+                                            defaultValue="prospect_added"
                                         >
                                             {Object.entries(statusOptions).map(
                                                 ([value, label]) => (
@@ -367,7 +390,10 @@ function LeadRow({
                             <div>{lead.email || 'No email'}</div>
                             <div>{lead.category || 'No category'}</div>
                             <div>
-                                BDM:{' '}
+                                Team B: {lead.caller_user_name || 'Unassigned'}
+                            </div>
+                            <div>
+                                Team C:{' '}
                                 {lead.assigned_to_user_name || 'Unassigned'}
                             </div>
                             <div>
@@ -433,7 +459,25 @@ function LeadRow({
                         </Field>
 
                         <Field
-                            label="BDM owner"
+                            label="Team B caller"
+                            error={errors.caller_user_id}
+                        >
+                            <select
+                                className={selectClassName}
+                                name="caller_user_id"
+                                defaultValue={lead.caller_user_id ?? ''}
+                            >
+                                <option value="">Unassigned</option>
+                                {users.map((user) => (
+                                    <option key={user.id} value={user.id}>
+                                        {user.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </Field>
+
+                        <Field
+                            label="Team C meeting owner"
                             error={errors.assigned_to_user_id}
                         >
                             <select

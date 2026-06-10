@@ -33,6 +33,7 @@ class StoreBusinessLeadRequest extends FormRequest
             'category' => ['nullable', 'string', 'max:120'],
             'postcode' => ['nullable', 'string', 'max:20'],
             'status' => ['required', Rule::in(array_keys(BusinessLead::STATUSES))],
+            'caller_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'assigned_to_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'appointment_type' => ['nullable', 'required_with:appointment_at', Rule::in(array_keys(BusinessLead::APPOINTMENT_TYPES))],
             'appointment_at' => ['nullable', 'date'],

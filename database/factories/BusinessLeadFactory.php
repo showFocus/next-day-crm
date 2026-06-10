@@ -20,6 +20,7 @@ class BusinessLeadFactory extends Factory
     {
         return [
             'created_by_user_id' => User::factory(),
+            'caller_user_id' => User::factory(),
             'assigned_to_user_id' => User::factory(),
             'business_name' => fake()->company(),
             'contact_name' => fake()->name(),

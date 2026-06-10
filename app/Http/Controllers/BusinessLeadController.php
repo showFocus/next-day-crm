@@ -15,7 +15,7 @@ class BusinessLeadController extends Controller
     public function index(): Response
     {
         $leads = BusinessLead::query()
-            ->with(['assignedToUser:id,name', 'createdByUser:id,name'])
+            ->with(['assignedToUser:id,name', 'callerUser:id,name', 'createdByUser:id,name'])
             ->latest('updated_at')
             ->get()
             ->map(fn (BusinessLead $lead): array => [
@@ -32,6 +32,8 @@ class BusinessLeadController extends Controller
                 'appointment_at' => $lead->appointment_at?->format('Y-m-d\TH:i'),
                 'last_contacted_at' => $lead->last_contacted_at?->format('Y-m-d\TH:i'),
                 'notes' => $lead->notes,
+                'caller_user_id' => $lead->caller_user_id,
+                'caller_user_name' => $lead->callerUser?->name,
                 'assigned_to_user_id' => $lead->assigned_to_user_id,
                 'assigned_to_user_name' => $lead->assignedToUser?->name,
                 'created_by_user_name' => $lead->createdByUser?->name,

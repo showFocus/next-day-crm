@@ -22,7 +22,7 @@ return new class extends Migration
             $table->string('website')->nullable();
             $table->string('category')->nullable();
             $table->string('postcode')->nullable();
-            $table->string('status')->default('new')->index();
+            $table->string('status')->default('prospect_added')->index();
             $table->string('appointment_type')->nullable();
             $table->timestamp('appointment_at')->nullable()->index();
             $table->timestamp('last_contacted_at')->nullable();

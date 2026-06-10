@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int|null $created_by_user_id
+ * @property int|null $caller_user_id
  * @property int|null $assigned_to_user_id
  * @property string $business_name
  * @property string|null $contact_name
@@ -30,6 +31,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'created_by_user_id',
+    'caller_user_id',
     'assigned_to_user_id',
     'business_name',
     'contact_name',
@@ -47,10 +49,11 @@ use Illuminate\Support\Carbon;
 class BusinessLead extends Model
 {
     public const array STATUSES = [
-        'new' => 'New',
-        'contacted' => 'Contacted',
-        'appointment_booked' => 'Appointment booked',
-        'qualified' => 'Qualified',
+        'prospect_added' => 'Team A: Prospect added',
+        'ready_to_call' => 'Team B: Ready to call',
+        'introduced' => 'Team B: Introduced',
+        'follow_up_booked' => 'Team C: Follow-up booked',
+        'meeting_completed' => 'Team C: Meeting completed',
         'not_interested' => 'Not interested',
     ];
 
@@ -65,6 +68,11 @@ class BusinessLead extends Model
     public function createdByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
+    public function callerUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'caller_user_id');
     }
 
     public function assignedToUser(): BelongsTo
