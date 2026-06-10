@@ -3,6 +3,7 @@
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\ProspectController;
+use App\Http\Controllers\QueueController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => auth()->check()
@@ -13,9 +14,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')
         ->middleware('can:viewAdminDashboard')
         ->name('dashboard');
-    Route::inertia('queue', 'queue/index')
+    Route::get('queue', [QueueController::class, 'index'])
         ->middleware('can:accessSetterQueue')
         ->name('queue.index');
+    Route::post('callbacks/{callback}/complete', [QueueController::class, 'completeCallback'])
+        ->middleware('can:accessSetterQueue')
+        ->name('callbacks.complete');
     Route::inertia('users', 'users/index')
         ->middleware('can:manageUsers')
         ->name('users.index');
