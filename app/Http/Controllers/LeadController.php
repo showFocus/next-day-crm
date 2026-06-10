@@ -455,6 +455,20 @@ class LeadController extends Controller
             'lostReasons' => collect(LostReason::cases())
                 ->map(fn (LostReason $reason): array => ['value' => $reason->value, 'label' => $reason->label()])
                 ->all(),
+            'defaults' => [
+                'activityType' => ActivityType::Note->value,
+                'callActivityType' => ActivityType::Call->value,
+                'callbackRequestedOutcome' => CallOutcome::CallbackRequested->value,
+                'appointmentFormat' => AppointmentFormat::Call->value,
+                'appointmentOutcome' => AppointmentOutcome::Attended->value,
+                'leadSource' => LeadSource::OnlineResearch->value,
+            ],
+            'kanbanTransitions' => [
+                LeadStage::Prospect->value => [LeadStage::Qualified->value],
+                LeadStage::Qualified->value => [LeadStage::Contacting->value],
+                LeadStage::Negotiation->value => [LeadStage::Won->value],
+                LeadStage::Lost->value => [LeadStage::Prospect->value],
+            ],
         ];
     }
 

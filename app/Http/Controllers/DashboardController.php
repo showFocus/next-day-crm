@@ -27,10 +27,15 @@ class DashboardController extends Controller
         $days = (int) ($validated['range'] ?? 30);
         $rangeStart = now()->subDays($days);
         $weekStart = CarbonImmutable::now()->startOfWeek();
+        $funnel = $this->funnel($rangeStart);
 
         return Inertia::render('dashboard', [
             'range' => (string) $days,
-            'funnel' => $this->funnel($rangeStart),
+            'funnel' => $funnel,
+            'summary' => [
+                'appointments_set' => $this->countFunnelStage($funnel, LeadStage::AppointmentSet),
+                'won' => $this->countFunnelStage($funnel, LeadStage::Won),
+            ],
             'activityVolume' => $this->activityVolume($weekStart),
             'showRates' => $this->showRates($rangeStart),
             'riskCounts' => [
@@ -44,6 +49,16 @@ class DashboardController extends Controller
                     ->count(),
             ],
         ]);
+    }
+
+    /**
+     * @param  array<int, array{stage: string, label: string, count: int, conversion: float|null}>  $funnel
+     */
+    private function countFunnelStage(array $funnel, LeadStage $stage): int
+    {
+        $row = collect($funnel)->firstWhere('stage', $stage->value);
+
+        return (int) ($row['count'] ?? 0);
     }
 
     /**

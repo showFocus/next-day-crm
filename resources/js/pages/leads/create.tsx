@@ -70,6 +70,9 @@ type Props = {
     canOverrideDuplicates: boolean;
     options: {
         categories: string[];
+        defaults: {
+            leadSource: string;
+        };
         sources: Option[];
     };
 };
@@ -94,7 +97,7 @@ export default function LeadsCreate({ canOverrideDuplicates, options }: Props) {
             city: '',
             postcode: '',
             fit_notes: '',
-            source: 'online_research',
+            source: options.defaults.leadSource,
             contacts: [],
             intent: 'save',
             duplicate_override: false,

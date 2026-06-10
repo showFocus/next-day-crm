@@ -41,6 +41,7 @@ class AppointmentController extends Controller
                     'label' => str($outcome->value)->replace('_', ' ')->title()->toString(),
                 ])
                 ->all(),
+            'defaultOutcome' => AppointmentOutcome::Attended->value,
         ]);
     }
 

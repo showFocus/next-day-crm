@@ -125,6 +125,13 @@ type Props = {
         callOutcomes: Option[];
         appointmentFormats: Option[];
         appointmentOutcomes: Option[];
+        defaults: {
+            activityType: string;
+            callActivityType: string;
+            callbackRequestedOutcome: string;
+            appointmentFormat: string;
+            appointmentOutcome: string;
+        };
         lostReasons: Option[];
     };
     fieldReps: UserOption[];
@@ -151,7 +158,7 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
         useState<Appointment | null>(null);
 
     const activityForm = useForm({
-        type: 'note',
+        type: options.defaults.activityType,
         outcome: '',
         body: '',
         callback_due_at: '',
@@ -167,7 +174,7 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
     const appointmentForm = useForm({
         assigned_to: '',
         scheduled_at: '',
-        format: 'call',
+        format: options.defaults.appointmentFormat,
         location_notes: '',
     });
     const lostForm = useForm({
@@ -176,7 +183,7 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
         revisit_at: '',
     });
     const outcomeForm = useForm({
-        outcome: 'attended',
+        outcome: options.defaults.appointmentOutcome,
         outcome_notes: '',
         rescheduled_scheduled_at: '',
     });
@@ -425,7 +432,8 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
                                             </SelectGroup>
                                         </SelectContent>
                                     </Select>
-                                    {activityForm.data.type === 'call' && (
+                                    {activityForm.data.type ===
+                                        options.defaults.callActivityType && (
                                         <Select
                                             onValueChange={(value) =>
                                                 activityForm.setData(
@@ -470,7 +478,8 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
                                         value={activityForm.data.body}
                                     />
                                     {activityForm.data.outcome ===
-                                        'callback_requested' && (
+                                        options.defaults
+                                            .callbackRequestedOutcome && (
                                         <>
                                             <Input
                                                 onChange={(event) =>

@@ -68,6 +68,7 @@ type AppointmentGroup = {
 };
 
 type Props = {
+    defaultOutcome: string;
     groups: AppointmentGroup[];
     outcomes: Option[];
 };
@@ -87,11 +88,15 @@ function FieldError({
 const leadDescriptor = (lead: AppointmentLead) =>
     [lead.city, lead.category].filter(Boolean).join(' · ');
 
-export default function AppointmentsIndex({ groups, outcomes }: Props) {
+export default function AppointmentsIndex({
+    defaultOutcome,
+    groups,
+    outcomes,
+}: Props) {
     const [selectedAppointment, setSelectedAppointment] =
         useState<Appointment | null>(null);
     const form = useForm({
-        outcome: 'attended',
+        outcome: defaultOutcome,
         outcome_notes: '',
         rescheduled_scheduled_at: '',
     });

@@ -80,6 +80,7 @@ type Props = {
     leads: LeadRow[];
     options: {
         categories: string[];
+        kanbanTransitions: Record<string, string[]>;
         stages: Option[];
         sources: Option[];
     };
@@ -87,13 +88,6 @@ type Props = {
 };
 
 const filterValue = (value: string) => (value === 'all' ? '' : value);
-
-const simpleKanbanTransitions: Record<string, string[]> = {
-    prospect: ['qualified'],
-    qualified: ['contacting'],
-    negotiation: ['won'],
-    lost: ['prospect'],
-};
 
 const queryFromFilters = (filters: LeadFilters) =>
     Object.fromEntries(
@@ -143,7 +137,7 @@ export default function LeadsIndex({
     };
 
     const canMove = (lead: LeadRow, stage: string) =>
-        simpleKanbanTransitions[lead.stage]?.includes(stage) ?? false;
+        options.kanbanTransitions[lead.stage]?.includes(stage) ?? false;
 
     const moveLead = (event: DragEndEvent) => {
         const lead = event.active.data.current?.lead as LeadRow | undefined;

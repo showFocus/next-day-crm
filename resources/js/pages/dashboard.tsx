@@ -49,6 +49,10 @@ type Props = {
         overdue_callbacks: number;
         stale_contacting: number;
     };
+    summary: {
+        appointments_set: number;
+        won: number;
+    };
 };
 
 export default function Dashboard({
@@ -57,11 +61,9 @@ export default function Dashboard({
     range,
     riskCounts,
     showRates,
+    summary,
 }: Props) {
     const totalLeads = funnel.reduce((total, row) => total + row.count, 0);
-    const won = funnel.find((row) => row.stage === 'won')?.count ?? 0;
-    const appointmentsSet =
-        funnel.find((row) => row.stage === 'appointment_set')?.count ?? 0;
 
     return (
         <>
@@ -103,12 +105,12 @@ export default function Dashboard({
                     <MetricCard
                         icon={CalendarCheck}
                         label="Appointments set"
-                        value={String(appointmentsSet)}
+                        value={String(summary.appointments_set)}
                     />
                     <MetricCard
                         icon={Activity}
                         label="Won"
-                        value={String(won)}
+                        value={String(summary.won)}
                     />
                     <MetricCard
                         icon={AlertCircle}
