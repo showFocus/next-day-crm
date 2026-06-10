@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\ProspectController;
 use App\Http\Controllers\QueueController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => auth()->check()
@@ -21,9 +22,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('callbacks/{callback}/complete', [QueueController::class, 'completeCallback'])
         ->middleware('can:accessSetterQueue')
         ->name('callbacks.complete');
-    Route::inertia('users', 'users/index')
+    Route::get('users', [UserController::class, 'index'])
         ->middleware('can:manageUsers')
         ->name('users.index');
+    Route::post('users', [UserController::class, 'store'])
+        ->middleware('can:manageUsers')
+        ->name('users.store');
+    Route::put('users/{user}', [UserController::class, 'update'])
+        ->middleware('can:manageUsers')
+        ->name('users.update');
     Route::redirect('business-leads', 'prospects')->name('business-leads.index');
     Route::post('prospects/{prospect}/convert-to-lead', [ProspectController::class, 'convertToLead'])
         ->name('prospects.convert-to-lead');
