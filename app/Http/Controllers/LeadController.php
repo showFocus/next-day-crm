@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateBusinessLeadRequest;
 use App\Models\BusinessLead;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -63,6 +64,17 @@ class LeadController extends Controller
         $lead->update($request->validated());
 
         return to_route('leads.index');
+    }
+
+    public function bookAppointment(Request $request, BusinessLead $lead): RedirectResponse
+    {
+        $lead->update([
+            'status' => 'follow_up_booked',
+            'caller_user_id' => $lead->caller_user_id ?? $request->user()?->id,
+            'last_contacted_at' => $lead->last_contacted_at ?? now(),
+        ]);
+
+        return to_route('appointments.edit', $lead);
     }
 
     /**

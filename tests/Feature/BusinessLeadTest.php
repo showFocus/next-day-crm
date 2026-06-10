@@ -120,6 +120,52 @@ test('nullable select placeholders are stored as null', function () {
     ]);
 });
 
+test('prospects can be converted to leads', function () {
+    $user = User::factory()->create();
+    $prospect = BusinessLead::factory()->create([
+        'status' => 'prospect_added',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('prospects.convert-to-lead', $prospect))
+        ->assertRedirect(route('leads.edit', $prospect));
+
+    expect($prospect->fresh())
+        ->status->toBe('ready_to_call');
+});
+
+test('leads can be booked as appointments', function () {
+    $user = User::factory()->create();
+    $lead = BusinessLead::factory()->create([
+        'caller_user_id' => null,
+        'last_contacted_at' => null,
+        'status' => 'ready_to_call',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('leads.book-appointment', $lead))
+        ->assertRedirect(route('appointments.edit', $lead));
+
+    expect($lead->fresh())
+        ->status->toBe('follow_up_booked')
+        ->caller_user_id->toBe($user->id)
+        ->last_contacted_at->not->toBeNull();
+});
+
+test('appointments can be marked as completed', function () {
+    $user = User::factory()->create();
+    $appointment = BusinessLead::factory()->create([
+        'status' => 'follow_up_booked',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('appointments.complete', $appointment))
+        ->assertRedirect(route('appointments.index'));
+
+    expect($appointment->fresh())
+        ->status->toBe('meeting_completed');
+});
+
 test('appointments can be updated', function () {
     $user = User::factory()->create();
     $caller = User::factory()->create();

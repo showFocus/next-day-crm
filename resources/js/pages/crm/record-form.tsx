@@ -2,6 +2,7 @@ import { Form, Link } from '@inertiajs/react';
 import { ArrowLeft, Save } from 'lucide-react';
 import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -30,6 +31,9 @@ type Props = LeadFormOptions & {
     defaultStatus: string;
     form: FormAction;
     lead: BusinessRecord | null;
+    pipelineAction?: ReactNode;
+    pipelineDescription?: string;
+    pipelineStage?: string;
     submitLabel: string;
     title: string;
     workflow: Workflow;
@@ -41,6 +45,9 @@ export function RecordForm({
     defaultStatus,
     form,
     lead,
+    pipelineAction,
+    pipelineDescription,
+    pipelineStage,
     statusOptions,
     submitLabel,
     title,
@@ -54,6 +61,24 @@ export function RecordForm({
             </CardHeader>
 
             <CardContent>
+                {pipelineStage && (
+                    <div className="mb-6 flex flex-wrap items-start justify-between gap-4 rounded-lg border bg-muted/30 p-4">
+                        <div className="grid gap-2">
+                            <div className="text-sm font-medium">
+                                Pipeline stage
+                            </div>
+                            <Badge variant="secondary">{pipelineStage}</Badge>
+                            {pipelineDescription && (
+                                <p className="text-sm text-muted-foreground">
+                                    {pipelineDescription}
+                                </p>
+                            )}
+                        </div>
+
+                        {pipelineAction}
+                    </div>
+                )}
+
                 <Form {...form} className="grid gap-6">
                     {({ errors, processing }) => (
                         <>

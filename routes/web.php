@@ -10,10 +10,16 @@ Route::inertia('/', 'welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
     Route::redirect('business-leads', 'prospects')->name('business-leads.index');
+    Route::post('prospects/{prospect}/convert-to-lead', [ProspectController::class, 'convertToLead'])
+        ->name('prospects.convert-to-lead');
     Route::resource('prospects', ProspectController::class)
         ->only(['index', 'create', 'store', 'edit', 'update']);
+    Route::post('leads/{lead}/book-appointment', [LeadController::class, 'bookAppointment'])
+        ->name('leads.book-appointment');
     Route::resource('leads', LeadController::class)
         ->only(['index', 'create', 'store', 'edit', 'update']);
+    Route::post('appointments/{appointment}/complete', [AppointmentController::class, 'complete'])
+        ->name('appointments.complete');
     Route::resource('appointments', AppointmentController::class)
         ->only(['index', 'create', 'store', 'edit', 'update']);
 });

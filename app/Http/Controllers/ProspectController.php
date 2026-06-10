@@ -63,6 +63,15 @@ class ProspectController extends Controller
         return to_route('prospects.index');
     }
 
+    public function convertToLead(BusinessLead $prospect): RedirectResponse
+    {
+        $prospect->update([
+            'status' => 'ready_to_call',
+        ]);
+
+        return to_route('leads.edit', $prospect);
+    }
+
     /**
      * @return array<int, array{id: int, name: string}>
      */

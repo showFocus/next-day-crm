@@ -64,6 +64,15 @@ class AppointmentController extends Controller
         return to_route('appointments.index');
     }
 
+    public function complete(BusinessLead $appointment): RedirectResponse
+    {
+        $appointment->update([
+            'status' => 'meeting_completed',
+        ]);
+
+        return to_route('appointments.index');
+    }
+
     /**
      * @return array<int, array{id: int, name: string}>
      */

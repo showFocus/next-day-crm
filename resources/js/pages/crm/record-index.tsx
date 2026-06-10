@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { CalendarClock, Pencil, Plus } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,6 +10,7 @@ type Props = {
     createHref: string;
     editHref: (record: BusinessRecord) => string;
     emptyText: string;
+    pipelineAction?: (record: BusinessRecord) => ReactNode;
     records: BusinessRecord[];
     statusOptions: Record<string, string>;
     title: string;
@@ -19,6 +21,7 @@ export function RecordIndex({
     createHref,
     editHref,
     emptyText,
+    pipelineAction,
     records,
     statusOptions,
     title,
@@ -105,7 +108,9 @@ export function RecordIndex({
                                     <div>Updated {record.updated_at}</div>
                                 </div>
 
-                                <div className="flex items-start md:justify-end">
+                                <div className="flex flex-wrap items-start gap-2 md:justify-end">
+                                    {pipelineAction?.(record)}
+
                                     <Button variant="outline" size="sm" asChild>
                                         <Link href={editHref(record)}>
                                             <Pencil data-icon="inline-start" />
