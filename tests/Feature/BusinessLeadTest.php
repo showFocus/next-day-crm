@@ -72,6 +72,28 @@ test('authenticated users can create business leads', function () {
     ]);
 });
 
+test('nullable select placeholders are stored as null', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('business-leads.store'), [
+            'business_name' => 'Unassigned Prospect',
+            'phone' => '01632 960003',
+            'status' => 'prospect_added',
+            'caller_user_id' => '__none',
+            'assigned_to_user_id' => '__none',
+            'appointment_type' => '__none',
+        ])
+        ->assertRedirect(route('business-leads.index'));
+
+    $this->assertDatabaseHas('business_leads', [
+        'business_name' => 'Unassigned Prospect',
+        'caller_user_id' => null,
+        'assigned_to_user_id' => null,
+        'appointment_type' => null,
+    ]);
+});
+
 test('authenticated users can update lead follow up details', function () {
     $user = User::factory()->create();
     $caller = User::factory()->create();

@@ -10,9 +10,20 @@ import type { ReactNode } from 'react';
 import BusinessLeadController from '@/actions/App/Http/Controllers/BusinessLeadController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { index } from '@/routes/business-leads';
 
 type BusinessLead = {
@@ -47,6 +58,11 @@ type StatusCount = {
     count: number;
 };
 
+type SelectOption = {
+    value: string;
+    label: string;
+};
+
 type PageProps = {
     leads: BusinessLead[];
     users: UserOption[];
@@ -55,12 +71,6 @@ type PageProps = {
     statusCounts: Record<string, StatusCount>;
     appointmentsDueToday: number;
 };
-
-const selectClassName =
-    'border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-md border px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50';
-
-const textareaClassName =
-    'border-input bg-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 min-h-20 w-full rounded-md border px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]';
 
 export default function BusinessLeadIndex({
     leads,
@@ -83,42 +93,43 @@ export default function BusinessLeadIndex({
 
                     <div className="grid min-w-full grid-cols-2 gap-3 sm:grid-cols-3 lg:min-w-96">
                         {Object.entries(statusCounts).map(([status, item]) => (
-                            <div
-                                key={status}
-                                className="rounded-lg border border-sidebar-border/70 bg-card p-3 dark:border-sidebar-border"
-                            >
-                                <div className="text-2xl font-semibold">
-                                    {item.count}
+                            <Card key={status} className="gap-1 rounded-lg p-3">
+                                <CardContent className="p-0">
+                                    <div className="text-2xl font-semibold">
+                                        {item.count}
+                                    </div>
+                                    <div className="text-xs text-muted-foreground">
+                                        {item.label}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        ))}
+                        <Card className="gap-1 rounded-lg p-3">
+                            <CardContent className="p-0">
+                                <div className="flex items-center gap-2 text-2xl font-semibold">
+                                    <CalendarClock className="size-5" />
+                                    {appointmentsDueToday}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
-                                    {item.label}
+                                    Due today
                                 </div>
-                            </div>
-                        ))}
-                        <div className="rounded-lg border border-sidebar-border/70 bg-card p-3 dark:border-sidebar-border">
-                            <div className="flex items-center gap-2 text-2xl font-semibold">
-                                <CalendarClock className="size-5" />
-                                {appointmentsDueToday}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                                Due today
-                            </div>
-                        </div>
+                            </CardContent>
+                        </Card>
                     </div>
                 </div>
 
-                <section className="rounded-lg border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">
-                    <div className="mb-4 flex items-center gap-2">
-                        <UserRoundPlus className="size-5" />
-                        <h2 className="text-base font-semibold">
+                <Card className="rounded-lg">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <UserRoundPlus className="size-5" />
                             Add prospect
-                        </h2>
-                    </div>
+                        </CardTitle>
+                    </CardHeader>
 
                     <Form
                         {...BusinessLeadController.store.form()}
                         resetOnSuccess
-                        className="grid gap-4"
+                        className="grid gap-4 px-6 pb-6"
                     >
                         {({ errors, processing }) => (
                             <>
@@ -195,86 +206,59 @@ export default function BusinessLeadIndex({
                                         label="Team B caller"
                                         error={errors.caller_user_id}
                                     >
-                                        <select
-                                            className={selectClassName}
+                                        <SelectInput
                                             name="caller_user_id"
-                                            defaultValue=""
-                                        >
-                                            <option value="">Unassigned</option>
-                                            {users.map((user) => (
-                                                <option
-                                                    key={user.id}
-                                                    value={user.id}
-                                                >
-                                                    {user.name}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            defaultValue="__none"
+                                            error={errors.caller_user_id}
+                                            placeholder="Unassigned"
+                                            options={userSelectOptions(users)}
+                                        />
                                     </Field>
 
                                     <Field
                                         label="Team C meeting owner"
                                         error={errors.assigned_to_user_id}
                                     >
-                                        <select
-                                            className={selectClassName}
+                                        <SelectInput
                                             name="assigned_to_user_id"
-                                            defaultValue=""
-                                        >
-                                            <option value="">Unassigned</option>
-                                            {users.map((user) => (
-                                                <option
-                                                    key={user.id}
-                                                    value={user.id}
-                                                >
-                                                    {user.name}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            defaultValue="__none"
+                                            error={errors.assigned_to_user_id}
+                                            placeholder="Unassigned"
+                                            options={userSelectOptions(users)}
+                                        />
                                     </Field>
 
                                     <Field label="Status" error={errors.status}>
-                                        <select
-                                            className={selectClassName}
+                                        <SelectInput
                                             name="status"
                                             defaultValue="prospect_added"
-                                        >
-                                            {Object.entries(statusOptions).map(
-                                                ([value, label]) => (
-                                                    <option
-                                                        key={value}
-                                                        value={value}
-                                                    >
-                                                        {label}
-                                                    </option>
-                                                ),
+                                            error={errors.status}
+                                            placeholder="Select status"
+                                            options={recordSelectOptions(
+                                                statusOptions,
                                             )}
-                                        </select>
+                                        />
                                     </Field>
 
                                     <Field
                                         label="Appointment type"
                                         error={errors.appointment_type}
                                     >
-                                        <select
-                                            className={selectClassName}
+                                        <SelectInput
                                             name="appointment_type"
-                                            defaultValue=""
-                                        >
-                                            <option value="">
-                                                None booked
-                                            </option>
-                                            {Object.entries(
-                                                appointmentTypeOptions,
-                                            ).map(([value, label]) => (
-                                                <option
-                                                    key={value}
-                                                    value={value}
-                                                >
-                                                    {label}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            defaultValue="__none"
+                                            error={errors.appointment_type}
+                                            placeholder="None booked"
+                                            options={[
+                                                {
+                                                    value: '__none',
+                                                    label: 'None booked',
+                                                },
+                                                ...recordSelectOptions(
+                                                    appointmentTypeOptions,
+                                                ),
+                                            ]}
+                                        />
                                     </Field>
 
                                     <Field
@@ -299,33 +283,35 @@ export default function BusinessLeadIndex({
                                 </div>
 
                                 <Field label="Notes" error={errors.notes}>
-                                    <textarea
-                                        className={textareaClassName}
+                                    <Textarea
+                                        className="min-h-20"
                                         name="notes"
                                     />
                                 </Field>
 
                                 <div>
                                     <Button disabled={processing}>
-                                        <UserRoundPlus />
+                                        <UserRoundPlus data-icon="inline-start" />
                                         Add prospect
                                     </Button>
                                 </div>
                             </>
                         )}
                     </Form>
-                </section>
+                </Card>
 
-                <section className="overflow-hidden rounded-lg border border-sidebar-border/70 bg-card dark:border-sidebar-border">
-                    <div className="flex items-center gap-2 border-b px-4 py-3">
-                        <Building2 className="size-5" />
-                        <h2 className="text-base font-semibold">Pipeline</h2>
-                    </div>
+                <Card className="gap-0 overflow-hidden rounded-lg">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <Building2 className="size-5" />
+                            Pipeline
+                        </CardTitle>
+                    </CardHeader>
 
                     {leads.length === 0 ? (
-                        <div className="px-4 py-12 text-center text-sm text-muted-foreground">
+                        <CardContent className="py-12 text-center text-sm text-muted-foreground">
                             No prospects yet.
-                        </div>
+                        </CardContent>
                     ) : (
                         <div className="divide-y">
                             {leads.map((lead) => (
@@ -341,7 +327,7 @@ export default function BusinessLeadIndex({
                             ))}
                         </div>
                     )}
-                </section>
+                </Card>
             </div>
         </>
     );
@@ -366,7 +352,7 @@ function LeadRow({
         >
             {({ errors, processing }) => (
                 <>
-                    <div className="space-y-2">
+                    <div className="flex flex-col gap-2">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <h3 className="font-semibold">
@@ -377,9 +363,9 @@ function LeadRow({
                                     {lead.postcode || 'No postcode'}
                                 </div>
                             </div>
-                            <div className="rounded-md border px-2 py-1 text-xs">
+                            <Badge variant="outline">
                                 {statusOptions[lead.status]}
-                            </div>
+                            </Badge>
                         </div>
 
                         <div className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
@@ -443,75 +429,65 @@ function LeadRow({
                         />
 
                         <Field label="Status" error={errors.status}>
-                            <select
-                                className={selectClassName}
+                            <SelectInput
                                 name="status"
                                 defaultValue={lead.status}
-                            >
-                                {Object.entries(statusOptions).map(
-                                    ([value, label]) => (
-                                        <option key={value} value={value}>
-                                            {label}
-                                        </option>
-                                    ),
-                                )}
-                            </select>
+                                error={errors.status}
+                                placeholder="Select status"
+                                options={recordSelectOptions(statusOptions)}
+                            />
                         </Field>
 
                         <Field
                             label="Team B caller"
                             error={errors.caller_user_id}
                         >
-                            <select
-                                className={selectClassName}
+                            <SelectInput
                                 name="caller_user_id"
-                                defaultValue={lead.caller_user_id ?? ''}
-                            >
-                                <option value="">Unassigned</option>
-                                {users.map((user) => (
-                                    <option key={user.id} value={user.id}>
-                                        {user.name}
-                                    </option>
-                                ))}
-                            </select>
+                                defaultValue={
+                                    lead.caller_user_id?.toString() ?? '__none'
+                                }
+                                error={errors.caller_user_id}
+                                placeholder="Unassigned"
+                                options={userSelectOptions(users)}
+                            />
                         </Field>
 
                         <Field
                             label="Team C meeting owner"
                             error={errors.assigned_to_user_id}
                         >
-                            <select
-                                className={selectClassName}
+                            <SelectInput
                                 name="assigned_to_user_id"
-                                defaultValue={lead.assigned_to_user_id ?? ''}
-                            >
-                                <option value="">Unassigned</option>
-                                {users.map((user) => (
-                                    <option key={user.id} value={user.id}>
-                                        {user.name}
-                                    </option>
-                                ))}
-                            </select>
+                                defaultValue={
+                                    lead.assigned_to_user_id?.toString() ??
+                                    '__none'
+                                }
+                                error={errors.assigned_to_user_id}
+                                placeholder="Unassigned"
+                                options={userSelectOptions(users)}
+                            />
                         </Field>
 
                         <Field
                             label="Appointment type"
                             error={errors.appointment_type}
                         >
-                            <select
-                                className={selectClassName}
+                            <SelectInput
                                 name="appointment_type"
-                                defaultValue={lead.appointment_type ?? ''}
-                            >
-                                <option value="">None booked</option>
-                                {Object.entries(appointmentTypeOptions).map(
-                                    ([value, label]) => (
-                                        <option key={value} value={value}>
-                                            {label}
-                                        </option>
+                                defaultValue={lead.appointment_type ?? '__none'}
+                                error={errors.appointment_type}
+                                placeholder="None booked"
+                                options={[
+                                    {
+                                        value: '__none',
+                                        label: 'None booked',
+                                    },
+                                    ...recordSelectOptions(
+                                        appointmentTypeOptions,
                                     ),
-                                )}
-                            </select>
+                                ]}
+                            />
                         </Field>
 
                         <Field
@@ -527,8 +503,8 @@ function LeadRow({
 
                         <div className="md:col-span-2 xl:col-span-3">
                             <Field label="Notes" error={errors.notes}>
-                                <textarea
-                                    className={textareaClassName}
+                                <Textarea
+                                    className="min-h-20"
                                     name="notes"
                                     defaultValue={lead.notes ?? ''}
                                 />
@@ -537,7 +513,7 @@ function LeadRow({
 
                         <div className="flex items-end">
                             <Button className="w-full" disabled={processing}>
-                                <Save />
+                                <Save data-icon="inline-start" />
                                 Save
                             </Button>
                         </div>
@@ -558,12 +534,63 @@ function Field({
     children: ReactNode;
 }) {
     return (
-        <div className="grid gap-2">
+        <div className="grid gap-2" data-invalid={error ? true : undefined}>
             <Label>{label}</Label>
             {children}
             <InputError message={error} />
         </div>
     );
+}
+
+function SelectInput({
+    name,
+    defaultValue,
+    placeholder,
+    options,
+    error,
+}: {
+    name: string;
+    defaultValue: string;
+    placeholder: string;
+    options: SelectOption[];
+    error?: string;
+}) {
+    return (
+        <Select name={name} defaultValue={defaultValue}>
+            <SelectTrigger className="w-full" aria-invalid={Boolean(error)}>
+                <SelectValue placeholder={placeholder} />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectGroup>
+                    {options.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                        </SelectItem>
+                    ))}
+                </SelectGroup>
+            </SelectContent>
+        </Select>
+    );
+}
+
+function userSelectOptions(users: UserOption[]): SelectOption[] {
+    return [
+        {
+            value: '__none',
+            label: 'Unassigned',
+        },
+        ...users.map((user) => ({
+            value: user.id.toString(),
+            label: user.name,
+        })),
+    ];
+}
+
+function recordSelectOptions(options: Record<string, string>): SelectOption[] {
+    return Object.entries(options).map(([value, label]) => ({
+        value,
+        label,
+    }));
 }
 
 BusinessLeadIndex.layout = {

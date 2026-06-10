@@ -9,6 +9,15 @@ use Illuminate\Validation\Rule;
 
 class UpdateBusinessLeadRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'caller_user_id' => $this->nullableSelectValue('caller_user_id'),
+            'assigned_to_user_id' => $this->nullableSelectValue('assigned_to_user_id'),
+            'appointment_type' => $this->nullableSelectValue('appointment_type'),
+        ]);
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -40,5 +49,10 @@ class UpdateBusinessLeadRequest extends FormRequest
             'last_contacted_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:5000'],
         ];
+    }
+
+    private function nullableSelectValue(string $key): mixed
+    {
+        return $this->input($key) === '__none' ? null : $this->input($key);
     }
 }
