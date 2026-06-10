@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\BusinessLead;
+use App\Models\Lead;
 use App\Models\User;
 
 beforeEach(function () {
@@ -48,25 +49,32 @@ test('team a can create prospects', function () {
     ]);
 });
 
-test('team b can create call leads', function () {
+test('prospectors can create supplier acquisition leads', function () {
     $user = User::factory()->create();
-    $caller = User::factory()->create();
 
     $this->actingAs($user)
         ->post(route('leads.store'), [
             'business_name' => 'Harbour Homeware',
-            'contact_name' => 'Priya Shah',
             'phone' => '020 7946 0000',
-            'status' => 'ready_to_call',
-            'caller_user_id' => $caller->id,
-            'last_contacted_at' => '2026-06-10 09:30',
+            'category' => 'homeware',
+            'source' => 'online_research',
+            'fit_notes' => 'Good range of locally delivered homeware products.',
+            'contacts' => [
+                [
+                    'name' => 'Priya Shah',
+                    'role_title' => 'Owner',
+                    'is_decision_maker' => true,
+                ],
+            ],
+            'intent' => 'save',
         ])
         ->assertRedirect(route('leads.index'));
 
-    $this->assertDatabaseHas('business_leads', [
+    $this->assertDatabaseHas('leads', [
         'business_name' => 'Harbour Homeware',
-        'caller_user_id' => $caller->id,
-        'status' => 'ready_to_call',
+        'created_by' => $user->id,
+        'stage' => 'prospect',
+        'normalized_phone' => '02079460000',
     ]);
 });
 
@@ -102,15 +110,15 @@ test('nullable select placeholders are stored as null', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->post(route('leads.store'), [
+        ->post(route('appointments.store'), [
             'business_name' => 'Unassigned Prospect',
             'phone' => '01632 960003',
-            'status' => 'ready_to_call',
+            'status' => 'follow_up_booked',
             'caller_user_id' => '__none',
             'assigned_to_user_id' => '__none',
             'appointment_type' => '__none',
         ])
-        ->assertRedirect(route('leads.index'));
+        ->assertRedirect(route('appointments.index'));
 
     $this->assertDatabaseHas('business_leads', [
         'business_name' => 'Unassigned Prospect',
@@ -123,33 +131,25 @@ test('nullable select placeholders are stored as null', function () {
 test('prospects can be converted to leads', function () {
     $user = User::factory()->create();
     $prospect = BusinessLead::factory()->create([
+        'business_name' => 'Legacy Prospect',
+        'contact_name' => 'Alex Owner',
+        'phone' => '01632 960009',
         'status' => 'prospect_added',
     ]);
 
-    $this->actingAs($user)
-        ->post(route('prospects.convert-to-lead', $prospect))
-        ->assertRedirect(route('leads.edit', $prospect));
+    $response = $this->actingAs($user)
+        ->post(route('prospects.convert-to-lead', $prospect));
+
+    $lead = Lead::query()->where('business_name', 'Legacy Prospect')->firstOrFail();
+
+    $response->assertRedirect(route('leads.edit', $lead));
 
     expect($prospect->fresh())
-        ->status->toBe('ready_to_call');
-});
-
-test('leads can be booked as appointments', function () {
-    $user = User::factory()->create();
-    $lead = BusinessLead::factory()->create([
-        'caller_user_id' => null,
-        'last_contacted_at' => null,
-        'status' => 'ready_to_call',
-    ]);
-
-    $this->actingAs($user)
-        ->post(route('leads.book-appointment', $lead))
-        ->assertRedirect(route('appointments.edit', $lead));
-
-    expect($lead->fresh())
-        ->status->toBe('follow_up_booked')
-        ->caller_user_id->toBe($user->id)
-        ->last_contacted_at->not->toBeNull();
+        ->status->toBe('ready_to_call')
+        ->and($lead)
+        ->stage->value->toBe('prospect')
+        ->normalized_phone->toBe('01632960009')
+        ->and($lead->contacts()->count())->toBe(1);
 });
 
 test('appointments can be marked as completed', function () {
@@ -164,6 +164,28 @@ test('appointments can be marked as completed', function () {
 
     expect($appointment->fresh())
         ->status->toBe('meeting_completed');
+});
+
+test('new lead duplicate checks block repeated supplier records', function () {
+    $user = User::factory()->create();
+    Lead::factory()->create([
+        'business_name' => 'Existing Supplier',
+        'website' => 'https://www.example.co.uk',
+        'normalized_domain' => 'example.co.uk',
+    ]);
+
+    $this->actingAs($user)
+        ->from(route('leads.create'))
+        ->post(route('leads.store'), [
+            'business_name' => 'Duplicate Supplier',
+            'website' => 'https://example.co.uk/catalogue',
+            'category' => 'electronics',
+            'source' => 'online_research',
+            'fit_notes' => 'Looks like a strong marketplace supplier fit.',
+            'intent' => 'save',
+        ])
+        ->assertRedirect(route('leads.create'))
+        ->assertSessionHasErrors('duplicates');
 });
 
 test('appointments can be updated', function () {

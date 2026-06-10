@@ -24,8 +24,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('prospects.convert-to-lead');
     Route::resource('prospects', ProspectController::class)
         ->only(['index', 'create', 'store', 'edit', 'update']);
-    Route::post('leads/{lead}/book-appointment', [LeadController::class, 'bookAppointment'])
-        ->name('leads.book-appointment');
+    Route::get('leads/duplicates', [LeadController::class, 'duplicates'])
+        ->name('leads.duplicates');
     Route::resource('leads', LeadController::class)
         ->only(['index', 'create', 'store', 'edit', 'update']);
     Route::post('appointments/{appointment}/complete', [AppointmentController::class, 'complete'])

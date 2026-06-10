@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\LeadSource;
+use App\Enums\LeadStage;
 use App\Http\Requests\StoreBusinessLeadRequest;
 use App\Http\Requests\UpdateBusinessLeadRequest;
 use App\Models\BusinessLead;
+use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -67,11 +71,42 @@ class ProspectController extends Controller
 
     public function convertToLead(BusinessLead $prospect): RedirectResponse
     {
-        $prospect->update([
-            'status' => 'ready_to_call',
-        ]);
+        $lead = DB::transaction(function () use ($prospect): Lead {
+            $prospect->update([
+                'status' => 'ready_to_call',
+            ]);
 
-        return to_route('leads.edit', $prospect);
+            $lead = Lead::query()->create([
+                'business_name' => $prospect->business_name,
+                'website' => $prospect->website,
+                'phone' => $prospect->phone,
+                'email' => $prospect->email,
+                'category' => in_array($prospect->category, config('nextday.lead_categories'), true)
+                    ? $prospect->category
+                    : 'other',
+                'postcode' => $prospect->postcode,
+                'fit_notes' => $prospect->notes,
+                'stage' => LeadStage::Prospect,
+                'source' => LeadSource::OnlineResearch,
+                'owner_id' => $prospect->created_by_user_id,
+                'created_by' => $prospect->created_by_user_id,
+                'normalized_domain' => Lead::normalizeWebsiteDomain($prospect->website),
+                'normalized_phone' => Lead::normalizePhone($prospect->phone),
+            ]);
+
+            if ($prospect->contact_name) {
+                $lead->contacts()->create([
+                    'name' => $prospect->contact_name,
+                    'phone' => $prospect->phone,
+                    'email' => $prospect->email,
+                    'is_decision_maker' => false,
+                ]);
+            }
+
+            return $lead;
+        });
+
+        return to_route('leads.edit', $lead);
     }
 
     /**
