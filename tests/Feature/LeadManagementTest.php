@@ -130,7 +130,8 @@ test('duplicate creation is blocked unless an admin overrides it', function () {
         ->from(route('leads.create'))
         ->post(route('leads.store'), $payload)
         ->assertRedirect(route('leads.create'))
-        ->assertSessionHasErrors('duplicates');
+        ->assertSessionHasErrors('duplicates')
+        ->assertSessionHas('duplicateLeads.0.business_name', 'Original Supplier');
 
     $this->actingAs($admin)
         ->post(route('leads.store'), [
@@ -256,7 +257,8 @@ test('duplicate update is blocked unless an admin overrides it', function () {
         ->from(route('leads.edit', $lead))
         ->put(route('leads.update', $lead), $payload)
         ->assertRedirect(route('leads.edit', $lead))
-        ->assertSessionHasErrors('duplicates');
+        ->assertSessionHasErrors('duplicates')
+        ->assertSessionHas('duplicateLeads.0.business_name', 'Existing Supplier');
 
     $this->actingAs($admin)
         ->put(route('leads.update', $lead), [

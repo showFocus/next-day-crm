@@ -71,6 +71,7 @@ type DuplicateLead = {
 
 type Props = {
     canOverrideDuplicates: boolean;
+    duplicateLeads: DuplicateLead[];
     lead: Lead;
     options: {
         categories: string[];
@@ -92,10 +93,12 @@ function FieldError({
 
 export default function LeadsEdit({
     canOverrideDuplicates,
+    duplicateLeads,
     lead,
     options,
 }: Props) {
-    const [duplicates, setDuplicates] = useState<DuplicateLead[]>([]);
+    const [duplicates, setDuplicates] =
+        useState<DuplicateLead[]>(duplicateLeads);
     const { data, errors, processing, put, setData } = useForm<LeadForm>({
         business_name: lead.business_name,
         website: lead.website ?? '',

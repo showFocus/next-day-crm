@@ -100,6 +100,7 @@ class LeadController extends Controller
 
         return Inertia::render('leads/create', [
             'canOverrideDuplicates' => request()->user()?->isAdmin() ?? false,
+            'duplicateLeads' => session('duplicateLeads', []),
             'options' => $this->options(),
         ]);
     }
@@ -109,13 +110,16 @@ class LeadController extends Controller
         $validated = $request->validated();
         $normalizedDomain = Lead::normalizeWebsiteDomain($validated['website'] ?? null);
         $normalizedPhone = Lead::normalizePhone($validated['phone'] ?? null);
-        $duplicates = $this->duplicateQuery($normalizedDomain, $normalizedPhone)->get();
+        $duplicates = $this->duplicateQuery($normalizedDomain, $normalizedPhone)
+            ->with('owner:id,name')
+            ->get();
         $canOverrideDuplicates = $request->user()?->isAdmin() && $request->boolean('duplicate_override');
 
         if ($duplicates->isNotEmpty() && ! $canOverrideDuplicates) {
-            throw ValidationException::withMessages([
-                'duplicates' => 'Possible duplicate found: '.$duplicates->pluck('business_name')->join(', '),
-            ]);
+            return back()
+                ->withInput()
+                ->withErrors(['duplicates' => 'Possible duplicate found. Review the existing lead links before continuing.'])
+                ->with('duplicateLeads', $duplicates->map(fn (Lead $lead): array => $this->duplicatePayload($lead))->all());
         }
 
         $lead = DB::transaction(function () use ($normalizedDomain, $normalizedPhone, $request, $validated): Lead {
@@ -184,6 +188,7 @@ class LeadController extends Controller
 
         return Inertia::render('leads/edit', [
             'canOverrideDuplicates' => request()->user()?->isAdmin() ?? false,
+            'duplicateLeads' => session('duplicateLeads', []),
             'lead' => [
                 'id' => $lead->id,
                 'business_name' => $lead->business_name,
@@ -205,13 +210,16 @@ class LeadController extends Controller
         $validated = $request->validated();
         $normalizedDomain = Lead::normalizeWebsiteDomain($validated['website'] ?? null);
         $normalizedPhone = Lead::normalizePhone($validated['phone'] ?? null);
-        $duplicates = $this->duplicateQuery($normalizedDomain, $normalizedPhone, $lead->id)->get();
+        $duplicates = $this->duplicateQuery($normalizedDomain, $normalizedPhone, $lead->id)
+            ->with('owner:id,name')
+            ->get();
         $canOverrideDuplicates = $request->user()?->isAdmin() && $request->boolean('duplicate_override');
 
         if ($duplicates->isNotEmpty() && ! $canOverrideDuplicates) {
-            throw ValidationException::withMessages([
-                'duplicates' => 'Possible duplicate found: '.$duplicates->pluck('business_name')->join(', '),
-            ]);
+            return back()
+                ->withInput()
+                ->withErrors(['duplicates' => 'Possible duplicate found. Review the existing lead links before continuing.'])
+                ->with('duplicateLeads', $duplicates->map(fn (Lead $lead): array => $this->duplicatePayload($lead))->all());
         }
 
         $lead->update([

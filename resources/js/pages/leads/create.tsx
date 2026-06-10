@@ -68,6 +68,7 @@ type DuplicateLead = {
 
 type Props = {
     canOverrideDuplicates: boolean;
+    duplicateLeads: DuplicateLead[];
     options: {
         categories: string[];
         defaults: {
@@ -85,8 +86,13 @@ const emptyContact = (): ContactForm => ({
     is_decision_maker: false,
 });
 
-export default function LeadsCreate({ canOverrideDuplicates, options }: Props) {
-    const [duplicates, setDuplicates] = useState<DuplicateLead[]>([]);
+export default function LeadsCreate({
+    canOverrideDuplicates,
+    duplicateLeads,
+    options,
+}: Props) {
+    const [duplicates, setDuplicates] =
+        useState<DuplicateLead[]>(duplicateLeads);
     const { data, errors, processing, setData, post, transform } =
         useForm<LeadForm>({
             business_name: '',
