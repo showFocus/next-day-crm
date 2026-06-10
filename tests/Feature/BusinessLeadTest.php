@@ -2,50 +2,33 @@
 
 use App\Models\BusinessLead;
 use App\Models\User;
-use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->withoutVite();
 });
 
-test('guests are redirected from business leads', function () {
-    $this->get(route('business-leads.index'))
+test('guests are redirected from crm workflow pages', function (string $route) {
+    $this->get(route($route))
         ->assertRedirect(route('login'));
-});
+})->with([
+    'prospects.index',
+    'leads.index',
+    'appointments.index',
+]);
 
-test('authenticated users can view the business lead pipeline', function () {
+test('the old business leads page redirects to prospects', function () {
     $user = User::factory()->create();
-    $caller = User::factory()->create(['name' => 'Priya Caller']);
-    $meetingOwner = User::factory()->create(['name' => 'Sam Meeting']);
-
-    BusinessLead::factory()->create([
-        'business_name' => 'Harbour Homeware',
-        'phone' => '020 7946 0000',
-        'status' => 'follow_up_booked',
-        'caller_user_id' => $caller->id,
-        'assigned_to_user_id' => $meetingOwner->id,
-        'created_by_user_id' => $user->id,
-    ]);
 
     $this->actingAs($user)
         ->get(route('business-leads.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('business-leads/index')
-            ->has('leads', 1)
-            ->where('leads.0.business_name', 'Harbour Homeware')
-            ->where('leads.0.caller_user_name', 'Priya Caller')
-            ->where('leads.0.assigned_to_user_name', 'Sam Meeting')
-            ->where('statusCounts.follow_up_booked.count', 1));
+        ->assertRedirect(route('prospects.index'));
 });
 
-test('authenticated users can create business leads', function () {
+test('team a can create prospects', function () {
     $user = User::factory()->create();
-    $caller = User::factory()->create();
-    $meetingOwner = User::factory()->create();
 
     $this->actingAs($user)
-        ->post(route('business-leads.store'), [
+        ->post(route('prospects.store'), [
             'business_name' => 'Next Day Cycles',
             'contact_name' => 'Jordan Lee',
             'phone' => '01632 960001',
@@ -53,21 +36,64 @@ test('authenticated users can create business leads', function () {
             'website' => 'https://example.com',
             'category' => 'Cycling',
             'postcode' => 'M1 1AE',
-            'status' => 'follow_up_booked',
-            'caller_user_id' => $caller->id,
-            'assigned_to_user_id' => $meetingOwner->id,
-            'appointment_type' => 'follow_up_call',
-            'appointment_at' => '2026-06-11 10:00',
-            'last_contacted_at' => '2026-06-10 09:30',
-            'notes' => 'Interested in next-day delivery coverage.',
+            'status' => 'prospect_added',
+            'notes' => 'Found online.',
         ])
-        ->assertRedirect(route('business-leads.index'));
+        ->assertRedirect(route('prospects.index'));
 
     $this->assertDatabaseHas('business_leads', [
         'business_name' => 'Next Day Cycles',
         'created_by_user_id' => $user->id,
+        'status' => 'prospect_added',
+    ]);
+});
+
+test('team b can create call leads', function () {
+    $user = User::factory()->create();
+    $caller = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('leads.store'), [
+            'business_name' => 'Harbour Homeware',
+            'contact_name' => 'Priya Shah',
+            'phone' => '020 7946 0000',
+            'status' => 'ready_to_call',
+            'caller_user_id' => $caller->id,
+            'last_contacted_at' => '2026-06-10 09:30',
+        ])
+        ->assertRedirect(route('leads.index'));
+
+    $this->assertDatabaseHas('business_leads', [
+        'business_name' => 'Harbour Homeware',
+        'caller_user_id' => $caller->id,
+        'status' => 'ready_to_call',
+    ]);
+});
+
+test('team c can create appointments', function () {
+    $user = User::factory()->create();
+    $caller = User::factory()->create();
+    $meetingOwner = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('appointments.store'), [
+            'business_name' => 'City Camera Co',
+            'contact_name' => 'Amara Singh',
+            'phone' => '01632 960002',
+            'status' => 'follow_up_booked',
+            'caller_user_id' => $caller->id,
+            'assigned_to_user_id' => $meetingOwner->id,
+            'appointment_type' => 'in_person_meeting',
+            'appointment_at' => '2026-06-12 14:15',
+            'notes' => 'Team C to visit showroom.',
+        ])
+        ->assertRedirect(route('appointments.index'));
+
+    $this->assertDatabaseHas('business_leads', [
+        'business_name' => 'City Camera Co',
         'caller_user_id' => $caller->id,
         'assigned_to_user_id' => $meetingOwner->id,
+        'appointment_type' => 'in_person_meeting',
         'status' => 'follow_up_booked',
     ]);
 });
@@ -76,15 +102,15 @@ test('nullable select placeholders are stored as null', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->post(route('business-leads.store'), [
+        ->post(route('leads.store'), [
             'business_name' => 'Unassigned Prospect',
             'phone' => '01632 960003',
-            'status' => 'prospect_added',
+            'status' => 'ready_to_call',
             'caller_user_id' => '__none',
             'assigned_to_user_id' => '__none',
             'appointment_type' => '__none',
         ])
-        ->assertRedirect(route('business-leads.index'));
+        ->assertRedirect(route('leads.index'));
 
     $this->assertDatabaseHas('business_leads', [
         'business_name' => 'Unassigned Prospect',
@@ -94,55 +120,50 @@ test('nullable select placeholders are stored as null', function () {
     ]);
 });
 
-test('authenticated users can update lead follow up details', function () {
+test('appointments can be updated', function () {
     $user = User::factory()->create();
     $caller = User::factory()->create();
     $meetingOwner = User::factory()->create();
-    $lead = BusinessLead::factory()->create([
-        'business_name' => 'City Camera Co',
-        'phone' => '01632 960002',
-        'status' => 'prospect_added',
-        'caller_user_id' => null,
-        'assigned_to_user_id' => null,
-        'appointment_at' => null,
-        'appointment_type' => null,
+    $appointment = BusinessLead::factory()->create([
+        'business_name' => 'Town Sports',
+        'phone' => '01632 960004',
+        'status' => 'follow_up_booked',
     ]);
 
     $this->actingAs($user)
-        ->put(route('business-leads.update', $lead), [
-            'business_name' => 'City Camera Co',
-            'contact_name' => 'Amara Singh',
-            'phone' => '01632 960002',
+        ->put(route('appointments.update', $appointment), [
+            'business_name' => 'Town Sports',
+            'contact_name' => 'Mo Evans',
+            'phone' => '01632 960004',
             'email' => '',
             'website' => '',
-            'category' => 'Electronics',
+            'category' => 'Sports',
             'postcode' => 'B1 1AA',
-            'status' => 'follow_up_booked',
+            'status' => 'meeting_completed',
             'caller_user_id' => $caller->id,
             'assigned_to_user_id' => $meetingOwner->id,
-            'appointment_type' => 'in_person_meeting',
-            'appointment_at' => '2026-06-12 14:15',
+            'appointment_type' => 'follow_up_call',
+            'appointment_at' => '2026-06-13 11:00',
             'last_contacted_at' => '',
-            'notes' => 'Team C to visit showroom.',
+            'notes' => 'Meeting completed.',
         ])
-        ->assertRedirect(route('business-leads.index'));
+        ->assertRedirect(route('appointments.index'));
 
-    expect($lead->fresh())
-        ->status->toBe('follow_up_booked')
+    expect($appointment->fresh())
+        ->status->toBe('meeting_completed')
         ->caller_user_id->toBe($caller->id)
         ->assigned_to_user_id->toBe($meetingOwner->id)
-        ->appointment_type->toBe('in_person_meeting')
-        ->notes->toBe('Team C to visit showroom.');
+        ->notes->toBe('Meeting completed.');
 });
 
-test('business leads require a business name and phone number', function () {
+test('business records require a business name and phone number', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->from(route('business-leads.index'))
-        ->post(route('business-leads.store'), [
+        ->from(route('prospects.create'))
+        ->post(route('prospects.store'), [
             'status' => 'prospect_added',
         ])
-        ->assertRedirect(route('business-leads.index'))
+        ->assertRedirect(route('prospects.create'))
         ->assertSessionHasErrors(['business_name', 'phone']);
 });

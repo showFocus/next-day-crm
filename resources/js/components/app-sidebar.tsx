@@ -1,5 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { BookOpen, Building2, FolderGit2, LayoutGrid } from 'lucide-react';
+import {
+    BookOpen,
+    Building2,
+    CalendarCheck,
+    FolderGit2,
+    LayoutGrid,
+    PhoneCall,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -14,7 +21,9 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
-import { index as businessLeadsIndex } from '@/routes/business-leads';
+import { index as appointmentsIndex } from '@/routes/appointments';
+import { index as leadsIndex } from '@/routes/leads';
+import { index as prospectsIndex } from '@/routes/prospects';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -24,9 +33,19 @@ const mainNavItems: NavItem[] = [
         icon: LayoutGrid,
     },
     {
-        title: 'Business leads',
-        href: businessLeadsIndex(),
+        title: 'Prospects',
+        href: prospectsIndex(),
         icon: Building2,
+    },
+    {
+        title: 'Leads',
+        href: leadsIndex(),
+        icon: PhoneCall,
+    },
+    {
+        title: 'Appointments',
+        href: appointmentsIndex(),
+        icon: CalendarCheck,
     },
 ];
 
