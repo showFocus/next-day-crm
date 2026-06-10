@@ -5,6 +5,7 @@ import {
     Check,
     CircleDollarSign,
     ClipboardList,
+    Pencil,
     Phone,
     RotateCcw,
     UserPlus,
@@ -44,7 +45,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { index } from '@/routes/leads';
+import { edit, index } from '@/routes/leads';
 
 type Option = {
     value: string;
@@ -114,6 +115,7 @@ type Actions = {
     markLost: boolean;
     reopen: boolean;
     addContact: boolean;
+    editLead: boolean;
 };
 
 type Props = {
@@ -283,6 +285,14 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
                         </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                        {actions.editLead && (
+                            <Button asChild size="sm" variant="outline">
+                                <Link href={edit.url(lead.id)}>
+                                    <Pencil data-icon="inline-start" />
+                                    Edit
+                                </Link>
+                            </Button>
+                        )}
                         {actions.submitForQualification && (
                             <Button
                                 onClick={() =>

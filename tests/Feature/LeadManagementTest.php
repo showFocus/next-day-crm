@@ -170,6 +170,104 @@ test('lead index filters by stage and search for the current role scope', functi
             ->where('filters.search', 'visible'));
 });
 
+test('authorized users can render the lead edit form', function () {
+    $prospector = User::factory()->create();
+    $lead = Lead::factory()->prospect()->create([
+        'created_by' => $prospector->id,
+        'owner_id' => $prospector->id,
+    ]);
+
+    $this->actingAs($prospector)
+        ->get(route('leads.edit', $lead))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('leads/edit')
+            ->where('lead.id', $lead->id)
+            ->where('lead.business_name', $lead->business_name)
+            ->has('options.categories')
+            ->has('options.sources'));
+});
+
+test('users outside the current stage ownership cannot edit a lead', function () {
+    $lead = Lead::factory()->prospect()->create();
+    $otherProspector = User::factory()->create();
+
+    $this->actingAs($otherProspector)
+        ->get(route('leads.edit', $lead))
+        ->assertForbidden();
+});
+
+test('authorized users can update lead details and normalized duplicate fields', function () {
+    $prospector = User::factory()->create();
+    $lead = Lead::factory()->prospect()->create([
+        'business_name' => 'Old Supplier',
+        'created_by' => $prospector->id,
+        'owner_id' => $prospector->id,
+        'normalized_domain' => 'old.test',
+        'normalized_phone' => '01111111111',
+    ]);
+
+    $this->actingAs($prospector)
+        ->put(route('leads.update', $lead), [
+            'business_name' => 'Updated Supplier',
+            'website' => 'https://www.updated-supplier.test/shop',
+            'phone' => '(020) 7946 0999',
+            'email' => 'owner@updated-supplier.test',
+            'category' => 'electronics',
+            'city' => 'London',
+            'postcode' => 'SW1A 1AA',
+            'fit_notes' => 'Updated notes for a strong marketplace supplier fit.',
+            'source' => 'referral',
+        ])
+        ->assertRedirect(route('leads.show', $lead));
+
+    $lead->refresh();
+
+    expect($lead)
+        ->business_name->toBe('Updated Supplier')
+        ->normalized_domain->toBe('updated-supplier.test')
+        ->normalized_phone->toBe('02079460999')
+        ->source->value->toBe('referral');
+});
+
+test('duplicate update is blocked unless an admin overrides it', function () {
+    $prospector = User::factory()->create();
+    $admin = User::factory()->admin()->create();
+    Lead::factory()->create([
+        'business_name' => 'Existing Supplier',
+        'phone' => '020 7946 0999',
+        'normalized_phone' => '02079460999',
+    ]);
+    $lead = Lead::factory()->prospect()->create([
+        'business_name' => 'Editable Supplier',
+        'created_by' => $prospector->id,
+        'owner_id' => $prospector->id,
+    ]);
+
+    $payload = [
+        'business_name' => 'Editable Supplier',
+        'phone' => '020 7946 0999',
+        'category' => 'electronics',
+        'fit_notes' => 'Good supplier fit for nextday.com marketplace range.',
+        'source' => 'online_research',
+    ];
+
+    $this->actingAs($prospector)
+        ->from(route('leads.edit', $lead))
+        ->put(route('leads.update', $lead), $payload)
+        ->assertRedirect(route('leads.edit', $lead))
+        ->assertSessionHasErrors('duplicates');
+
+    $this->actingAs($admin)
+        ->put(route('leads.update', $lead), [
+            ...$payload,
+            'duplicate_override' => true,
+        ])
+        ->assertRedirect(route('leads.show', $lead));
+
+    expect($lead->refresh()->normalized_phone)->toBe('02079460999');
+});
+
 test('qualification gate errors surface when save and submit is incomplete', function () {
     $prospector = User::factory()->create();
 

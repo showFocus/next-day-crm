@@ -17,6 +17,7 @@ use App\Http\Requests\RecordAppointmentOutcomeRequest;
 use App\Http\Requests\StoreLeadActivityRequest;
 use App\Http\Requests\StoreLeadContactRequest;
 use App\Http\Requests\StoreLeadRequest;
+use App\Http\Requests\UpdateLeadRequest;
 use App\Models\Appointment;
 use App\Models\Lead;
 use App\Models\User;
@@ -176,14 +177,55 @@ class LeadController extends Controller
         ]);
     }
 
-    public function edit(Lead $lead): RedirectResponse
-    {
-        return to_route('leads.show', $lead);
-    }
-
-    public function update(Request $request, Lead $lead): RedirectResponse
+    public function edit(Lead $lead): Response
     {
         $this->authorize('update', $lead);
+
+        return Inertia::render('leads/edit', [
+            'canOverrideDuplicates' => request()->user()?->isAdmin() ?? false,
+            'lead' => [
+                'id' => $lead->id,
+                'business_name' => $lead->business_name,
+                'website' => $lead->website,
+                'phone' => $lead->phone,
+                'email' => $lead->email,
+                'category' => $lead->category,
+                'city' => $lead->city,
+                'postcode' => $lead->postcode,
+                'fit_notes' => $lead->fit_notes,
+                'source' => $lead->source->value,
+            ],
+            'options' => $this->options(),
+        ]);
+    }
+
+    public function update(UpdateLeadRequest $request, Lead $lead): RedirectResponse
+    {
+        $validated = $request->validated();
+        $normalizedDomain = Lead::normalizeWebsiteDomain($validated['website'] ?? null);
+        $normalizedPhone = Lead::normalizePhone($validated['phone'] ?? null);
+        $duplicates = $this->duplicateQuery($normalizedDomain, $normalizedPhone, $lead->id)->get();
+        $canOverrideDuplicates = $request->user()?->isAdmin() && $request->boolean('duplicate_override');
+
+        if ($duplicates->isNotEmpty() && ! $canOverrideDuplicates) {
+            throw ValidationException::withMessages([
+                'duplicates' => 'Possible duplicate found: '.$duplicates->pluck('business_name')->join(', '),
+            ]);
+        }
+
+        $lead->update([
+            'business_name' => $validated['business_name'],
+            'website' => $validated['website'] ?? null,
+            'phone' => $validated['phone'] ?? null,
+            'email' => $validated['email'] ?? null,
+            'category' => $validated['category'],
+            'city' => $validated['city'] ?? null,
+            'postcode' => $validated['postcode'] ?? null,
+            'fit_notes' => $validated['fit_notes'] ?? null,
+            'source' => LeadSource::from($validated['source']),
+            'normalized_domain' => $normalizedDomain,
+            'normalized_phone' => $normalizedPhone,
+        ]);
 
         return to_route('leads.show', $lead);
     }
@@ -339,18 +381,25 @@ class LeadController extends Controller
 
     public function duplicates(Request $request): JsonResponse
     {
-        $this->authorize('create', Lead::class);
-
         $validated = $request->validate([
             'website' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:255'],
+            'ignore_lead' => ['nullable', 'integer', 'exists:leads,id'],
         ]);
+
+        $ignoredLead = isset($validated['ignore_lead'])
+            ? Lead::query()->findOrFail($validated['ignore_lead'])
+            : null;
+
+        $ignoredLead
+            ? $this->authorize('update', $ignoredLead)
+            : $this->authorize('create', Lead::class);
 
         $normalizedDomain = Lead::normalizeWebsiteDomain($validated['website'] ?? null);
         $normalizedPhone = Lead::normalizePhone($validated['phone'] ?? null);
 
         return response()->json([
-            'duplicates' => $this->duplicateQuery($normalizedDomain, $normalizedPhone)
+            'duplicates' => $this->duplicateQuery($normalizedDomain, $normalizedPhone, $ignoredLead?->id)
                 ->with('owner:id,name')
                 ->latest('updated_at')
                 ->limit(5)
@@ -523,13 +572,14 @@ class LeadController extends Controller
             'markLost' => $user->can('transition', [$lead, LeadStage::Lost]),
             'reopen' => $user->can('transition', [$lead, LeadStage::Prospect]),
             'addContact' => $user->can('update', $lead),
+            'editLead' => $user->can('update', $lead),
         ];
     }
 
     /**
      * @return Builder<Lead>
      */
-    private function duplicateQuery(?string $normalizedDomain, ?string $normalizedPhone): Builder
+    private function duplicateQuery(?string $normalizedDomain, ?string $normalizedPhone, ?int $ignoreLeadId = null): Builder
     {
         $query = Lead::query();
 
@@ -537,11 +587,13 @@ class LeadController extends Controller
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->where(function (Builder $query) use ($normalizedDomain, $normalizedPhone): void {
-            $query
-                ->when($normalizedDomain, fn (Builder $query, string $domain) => $query->orWhere('normalized_domain', $domain))
-                ->when($normalizedPhone, fn (Builder $query, string $phone) => $query->orWhere('normalized_phone', $phone));
-        });
+        return $query
+            ->when($ignoreLeadId, fn (Builder $query, int $leadId) => $query->whereKeyNot($leadId))
+            ->where(function (Builder $query) use ($normalizedDomain, $normalizedPhone): void {
+                $query
+                    ->when($normalizedDomain, fn (Builder $query, string $domain) => $query->orWhere('normalized_domain', $domain))
+                    ->when($normalizedPhone, fn (Builder $query, string $phone) => $query->orWhere('normalized_phone', $phone));
+            });
     }
 
     /**
