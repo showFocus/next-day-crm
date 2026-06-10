@@ -60,10 +60,20 @@ test('lead records expose enum casts and relationships', function () {
 test('database seeder creates the specified supplier acquisition dataset', function () {
     $this->seed();
 
-    expect(User::query()->where('role', 'admin')->count())->toBe(1)
+    expect(User::query()->where('role', 'admin')->count())->toBe(3)
         ->and(User::query()->where('role', 'prospector')->count())->toBe(2)
-        ->and(User::query()->where('role', 'setter')->count())->toBe(2)
-        ->and(User::query()->where('role', 'field_rep')->count())->toBe(2)
+        ->and(User::query()->where('role', 'setter')->count())->toBe(4)
+        ->and(User::query()->where('role', 'field_rep')->count())->toBe(1)
+        ->and(User::query()->where('email', 'kevin@nextday.com')->where('role', 'admin')->exists())->toBeTrue()
+        ->and(User::query()->where('email', 'liam@nextday.com')->where('role', 'admin')->exists())->toBeTrue()
+        ->and(User::query()->where('email', 'dev@nextday.com')->where('role', 'admin')->exists())->toBeTrue()
+        ->and(User::query()->where('email', 'ioana@nextday.com')->where('role', 'prospector')->exists())->toBeTrue()
+        ->and(User::query()->where('email', 'dan@nextday.com')->where('role', 'prospector')->exists())->toBeTrue()
+        ->and(User::query()->where('email', 'jay@nextday.com')->where('role', 'setter')->exists())->toBeTrue()
+        ->and(User::query()->where('email', 'sian@nextday.com')->where('role', 'setter')->exists())->toBeTrue()
+        ->and(User::query()->where('email', 'hannah@nextday.com')->where('role', 'setter')->exists())->toBeTrue()
+        ->and(User::query()->where('email', 'emma@nextday.com')->where('role', 'setter')->exists())->toBeTrue()
+        ->and(User::query()->where('email', 'ryan@nextday.com')->where('role', 'field_rep')->exists())->toBeTrue()
         ->and(Lead::query()->count())->toBe(150)
         ->and(Lead::query()->where('stage', 'prospect')->count())->toBe(30)
         ->and(Lead::query()->where('stage', 'qualified')->count())->toBe(25)

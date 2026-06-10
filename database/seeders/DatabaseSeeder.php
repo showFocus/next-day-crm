@@ -17,20 +17,17 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::query()->updateOrCreate(['email' => 'test@example.com'], [
-            'name' => 'Admin User',
-            'role' => UserRole::Admin,
-            'is_active' => true,
-            'password' => Hash::make('password'),
-        ]);
-
         foreach ([
-            ['Prospector One', 'prospector.one@example.com', UserRole::Prospector],
-            ['Prospector Two', 'prospector.two@example.com', UserRole::Prospector],
-            ['Setter One', 'setter.one@example.com', UserRole::Setter],
-            ['Setter Two', 'setter.two@example.com', UserRole::Setter],
-            ['Field Rep One', 'field.rep.one@example.com', UserRole::FieldRep],
-            ['Field Rep Two', 'field.rep.two@example.com', UserRole::FieldRep],
+            ['Kevin', 'kevin@nextday.com', UserRole::Admin],
+            ['Liam', 'liam@nextday.com', UserRole::Admin],
+            ['Dev', 'dev@nextday.com', UserRole::Admin],
+            ['Ioana', 'ioana@nextday.com', UserRole::Prospector],
+            ['Dan', 'dan@nextday.com', UserRole::Prospector],
+            ['Jay', 'jay@nextday.com', UserRole::Setter],
+            ['Sian', 'sian@nextday.com', UserRole::Setter],
+            ['Hannah', 'hannah@nextday.com', UserRole::Setter],
+            ['Emma', 'emma@nextday.com', UserRole::Setter],
+            ['Ryan', 'ryan@nextday.com', UserRole::FieldRep],
         ] as [$name, $email, $role]) {
             User::query()->updateOrCreate(['email' => $email], [
                 'name' => $name,
