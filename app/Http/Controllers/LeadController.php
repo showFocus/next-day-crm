@@ -2,13 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActivityType;
+use App\Enums\AppointmentFormat;
+use App\Enums\AppointmentOutcome;
+use App\Enums\CallOutcome;
 use App\Enums\LeadSource;
 use App\Enums\LeadStage;
+use App\Enums\LostReason;
 use App\Enums\UserRole;
+use App\Http\Requests\BookLeadAppointmentRequest;
+use App\Http\Requests\MarkLeadLostRequest;
+use App\Http\Requests\RecordAppointmentOutcomeRequest;
+use App\Http\Requests\StoreLeadActivityRequest;
+use App\Http\Requests\StoreLeadContactRequest;
 use App\Http\Requests\StoreLeadRequest;
+use App\Models\Appointment;
 use App\Models\Lead;
 use App\Models\User;
 use App\Services\LeadStageService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -139,25 +151,167 @@ class LeadController extends Controller
         return to_route('leads.index');
     }
 
-    public function edit(Lead $lead): Response
+    public function show(Lead $lead): Response
     {
         $this->authorize('view', $lead);
 
         $lead
-            ->load(['owner:id,name', 'creator:id,name'])
+            ->load([
+                'owner:id,name',
+                'creator:id,name',
+                'contacts' => fn ($query) => $query->orderByDesc('is_decision_maker')->orderBy('name'),
+                'activities' => fn ($query) => $query->with('user:id,name')->latest('occurred_at')->latest('id'),
+                'appointments' => fn ($query) => $query->with(['setter:id,name', 'assignee:id,name'])->latest('scheduled_at'),
+            ])
             ->loadCount(['contacts', 'activities', 'appointments']);
 
-        return Inertia::render('leads/edit', [
-            'lead' => $this->leadPayload($lead),
+        return Inertia::render('leads/show', [
+            'lead' => $this->leadDetailPayload($lead),
             'options' => $this->options(),
+            'fieldReps' => $this->fieldReps(),
+            'actions' => $this->actionPayload($lead, request()->user()),
         ]);
+    }
+
+    public function edit(Lead $lead): RedirectResponse
+    {
+        return to_route('leads.show', $lead);
     }
 
     public function update(Request $request, Lead $lead): RedirectResponse
     {
         $this->authorize('update', $lead);
 
-        return to_route('leads.index');
+        return to_route('leads.show', $lead);
+    }
+
+    public function storeActivity(StoreLeadActivityRequest $request, Lead $lead, LeadStageService $stageService): RedirectResponse
+    {
+        $validated = $request->validated();
+        $type = ActivityType::from($validated['type']);
+        $outcome = isset($validated['outcome']) ? CallOutcome::from($validated['outcome']) : null;
+
+        if ($type === ActivityType::Call && $lead->stage === LeadStage::Qualified) {
+            $stageService->claimForContacting($request->user(), $lead);
+            $lead->refresh();
+        }
+
+        DB::transaction(function () use ($lead, $outcome, $request, $type, $validated): void {
+            $lead->activities()->create([
+                'user_id' => $request->user()->id,
+                'type' => $type,
+                'outcome' => $type === ActivityType::Call ? $outcome : null,
+                'body' => $validated['body'] ?? null,
+                'occurred_at' => now(),
+            ]);
+
+            if ($outcome === CallOutcome::CallbackRequested) {
+                $lead->callbacks()->create([
+                    'user_id' => $request->user()->id,
+                    'due_at' => CarbonImmutable::parse($validated['callback_due_at'])->utc(),
+                    'notes' => $validated['callback_notes'] ?? $validated['body'] ?? null,
+                ]);
+            }
+        });
+
+        return to_route('leads.show', $lead);
+    }
+
+    public function storeContact(StoreLeadContactRequest $request, Lead $lead): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        $lead->contacts()->create([
+            'name' => $validated['name'],
+            'role_title' => $validated['role_title'] ?? null,
+            'phone' => $validated['phone'] ?? null,
+            'email' => $validated['email'] ?? null,
+            'is_decision_maker' => $validated['is_decision_maker'] ?? false,
+        ]);
+
+        return to_route('leads.show', $lead);
+    }
+
+    public function submitForQualification(Request $request, Lead $lead, LeadStageService $stageService): RedirectResponse
+    {
+        $stageService->submitForQualification($request->user(), $lead);
+
+        return to_route('leads.show', $lead);
+    }
+
+    public function claimForContacting(Request $request, Lead $lead, LeadStageService $stageService): RedirectResponse
+    {
+        $stageService->claimForContacting($request->user(), $lead);
+
+        return to_route('leads.show', $lead);
+    }
+
+    public function bookAppointment(BookLeadAppointmentRequest $request, Lead $lead, LeadStageService $stageService): RedirectResponse
+    {
+        $validated = $request->validated();
+        $fieldRep = User::query()->findOrFail($validated['assigned_to']);
+
+        $stageService->bookAppointment(
+            actor: $request->user(),
+            lead: $lead,
+            fieldRep: $fieldRep,
+            scheduledAt: CarbonImmutable::parse($validated['scheduled_at'])->utc(),
+            format: AppointmentFormat::from($validated['format']),
+            locationNotes: $validated['location_notes'] ?? null,
+        );
+
+        return to_route('leads.show', $lead);
+    }
+
+    public function recordAppointmentOutcome(
+        RecordAppointmentOutcomeRequest $request,
+        Lead $lead,
+        Appointment $appointment,
+        LeadStageService $stageService,
+    ): RedirectResponse {
+        abort_unless($appointment->lead_id === $lead->id, 404);
+
+        $validated = $request->validated();
+
+        $stageService->recordAppointmentOutcome(
+            actor: $request->user(),
+            appointment: $appointment,
+            outcome: AppointmentOutcome::from($validated['outcome']),
+            notes: $validated['outcome_notes'] ?? null,
+        );
+
+        return to_route('leads.show', $lead);
+    }
+
+    public function markWon(Request $request, Lead $lead, LeadStageService $stageService): RedirectResponse
+    {
+        $stageService->markWon($request->user(), $lead);
+
+        return to_route('leads.show', $lead);
+    }
+
+    public function markLost(MarkLeadLostRequest $request, Lead $lead, LeadStageService $stageService): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        $stageService->markLost(
+            actor: $request->user(),
+            lead: $lead,
+            reason: LostReason::from($validated['lost_reason']),
+            notes: $validated['lost_reason_notes'] ?? null,
+            revisitAt: isset($validated['revisit_at'])
+                ? CarbonImmutable::parse($validated['revisit_at'])->utc()
+                : null,
+        );
+
+        return to_route('leads.show', $lead);
+    }
+
+    public function reopen(Request $request, Lead $lead, LeadStageService $stageService): RedirectResponse
+    {
+        $stageService->reopen($request->user(), $lead);
+
+        return to_route('leads.show', $lead);
     }
 
     public function duplicates(Request $request): JsonResponse
@@ -196,6 +350,21 @@ class LeadController extends Controller
             'sources' => collect(LeadSource::cases())
                 ->map(fn (LeadSource $source): array => ['value' => $source->value, 'label' => $source->label()])
                 ->all(),
+            'activityTypes' => collect([ActivityType::Note, ActivityType::Call, ActivityType::Email, ActivityType::Visit])
+                ->map(fn (ActivityType $type): array => ['value' => $type->value, 'label' => str($type->value)->replace('_', ' ')->title()->toString()])
+                ->all(),
+            'callOutcomes' => collect(CallOutcome::cases())
+                ->map(fn (CallOutcome $outcome): array => ['value' => $outcome->value, 'label' => str($outcome->value)->replace('_', ' ')->title()->toString()])
+                ->all(),
+            'appointmentFormats' => collect(AppointmentFormat::cases())
+                ->map(fn (AppointmentFormat $format): array => ['value' => $format->value, 'label' => str($format->value)->replace('_', ' ')->title()->toString()])
+                ->all(),
+            'appointmentOutcomes' => collect(AppointmentOutcome::cases())
+                ->map(fn (AppointmentOutcome $outcome): array => ['value' => $outcome->value, 'label' => str($outcome->value)->replace('_', ' ')->title()->toString()])
+                ->all(),
+            'lostReasons' => collect(LostReason::cases())
+                ->map(fn (LostReason $reason): array => ['value' => $reason->value, 'label' => $reason->label()])
+                ->all(),
         ];
     }
 
@@ -205,6 +374,23 @@ class LeadController extends Controller
     private function owners(): array
     {
         return User::query()
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (User $user): array => [
+                'id' => $user->id,
+                'name' => $user->name,
+            ])
+            ->all();
+    }
+
+    /**
+     * @return array<int, array{id: int, name: string}>
+     */
+    private function fieldReps(): array
+    {
+        return User::query()
+            ->where('role', UserRole::FieldRep)
+            ->where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (User $user): array => [
@@ -247,6 +433,77 @@ class LeadController extends Controller
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function leadDetailPayload(Lead $lead): array
+    {
+        return [
+            ...$this->leadPayload($lead),
+            'fit_notes' => $lead->fit_notes,
+            'lost_reason' => $lead->lost_reason?->value,
+            'lost_reason_label' => $lead->lost_reason?->label(),
+            'lost_reason_notes' => $lead->lost_reason_notes,
+            'revisit_at' => $lead->revisit_at?->format('Y-m-d'),
+            'qualified_at' => $lead->qualified_at?->timezone('Europe/London')->format('d M Y H:i'),
+            'won_at' => $lead->won_at?->timezone('Europe/London')->format('d M Y H:i'),
+            'lost_at' => $lead->lost_at?->timezone('Europe/London')->format('d M Y H:i'),
+            'contacts' => $lead->contacts->map(fn ($contact): array => [
+                'id' => $contact->id,
+                'name' => $contact->name,
+                'role_title' => $contact->role_title,
+                'phone' => $contact->phone,
+                'email' => $contact->email,
+                'is_decision_maker' => $contact->is_decision_maker,
+            ])->all(),
+            'activities' => $lead->activities->map(fn ($activity): array => [
+                'id' => $activity->id,
+                'type' => $activity->type->value,
+                'type_label' => str($activity->type->value)->replace('_', ' ')->title()->toString(),
+                'outcome' => $activity->outcome?->value,
+                'outcome_label' => $activity->outcome ? str($activity->outcome->value)->replace('_', ' ')->title()->toString() : null,
+                'body' => $activity->body,
+                'meta' => $activity->meta,
+                'user_name' => $activity->user?->name,
+                'occurred_at' => $activity->occurred_at?->timezone('Europe/London')->format('d M Y H:i'),
+            ])->all(),
+            'appointments' => $lead->appointments->map(fn (Appointment $appointment): array => [
+                'id' => $appointment->id,
+                'scheduled_at' => $appointment->scheduled_at?->timezone('Europe/London')->format('Y-m-d\TH:i'),
+                'scheduled_label' => $appointment->scheduled_at?->timezone('Europe/London')->format('d M Y H:i'),
+                'format' => $appointment->format->value,
+                'format_label' => str($appointment->format->value)->replace('_', ' ')->title()->toString(),
+                'location_notes' => $appointment->location_notes,
+                'outcome' => $appointment->outcome?->value,
+                'outcome_label' => $appointment->outcome ? str($appointment->outcome->value)->replace('_', ' ')->title()->toString() : null,
+                'outcome_notes' => $appointment->outcome_notes,
+                'set_by_name' => $appointment->setter?->name,
+                'assigned_to_name' => $appointment->assignee?->name,
+            ])->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function actionPayload(Lead $lead, ?User $user): array
+    {
+        if (! $user) {
+            return [];
+        }
+
+        return [
+            'submitForQualification' => $user->can('transition', [$lead, LeadStage::Qualified]),
+            'claimForContacting' => $user->can('transition', [$lead, LeadStage::Contacting]),
+            'bookAppointment' => $user->can('transition', [$lead, LeadStage::AppointmentSet]),
+            'markNegotiation' => $user->can('transition', [$lead, LeadStage::Negotiation]),
+            'markWon' => $user->can('transition', [$lead, LeadStage::Won]),
+            'markLost' => $user->can('transition', [$lead, LeadStage::Lost]),
+            'reopen' => $user->can('transition', [$lead, LeadStage::Prospect]),
+            'addContact' => $user->can('update', $lead),
+        ];
+    }
+
+    /**
      * @return Builder<Lead>
      */
     private function duplicateQuery(?string $normalizedDomain, ?string $normalizedPhone): Builder
@@ -277,7 +534,7 @@ class LeadController extends Controller
             'owner_name' => $lead->owner?->name,
             'normalized_domain' => $lead->normalized_domain,
             'normalized_phone' => $lead->normalized_phone,
-            'url' => route('leads.edit', $lead),
+            'url' => route('leads.show', $lead),
         ];
     }
 

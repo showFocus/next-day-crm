@@ -26,7 +26,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { create, edit, index } from '@/routes/leads';
+import { create, index, show } from '@/routes/leads';
 
 type Option = {
     value: string;
@@ -371,7 +371,7 @@ export default function LeadsIndex({
                                                 size="sm"
                                                 variant="ghost"
                                             >
-                                                <Link href={edit.url(lead.id)}>
+                                                <Link href={show.url(lead.id)}>
                                                     <Eye data-icon="inline-start" />
                                                     Open
                                                 </Link>

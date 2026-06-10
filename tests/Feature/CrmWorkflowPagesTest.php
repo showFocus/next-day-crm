@@ -116,10 +116,10 @@ test('lead edit placeholder renders for existing supplier leads', function () {
     ]);
 
     $this->actingAs($user)
-        ->get(route('leads.edit', $lead))
+        ->get(route('leads.show', $lead))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('leads/edit')
+            ->component('leads/show')
             ->where('lead.business_name', 'Editable Supplier')
             ->has('lead.stage_label'));
 });

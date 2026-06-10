@@ -106,7 +106,7 @@ class ProspectController extends Controller
             return $lead;
         });
 
-        return to_route('leads.edit', $lead);
+        return to_route('leads.show', $lead);
     }
 
     /**

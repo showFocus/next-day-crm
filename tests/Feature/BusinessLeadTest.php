@@ -142,7 +142,7 @@ test('prospects can be converted to leads', function () {
 
     $lead = Lead::query()->where('business_name', 'Legacy Prospect')->firstOrFail();
 
-    $response->assertRedirect(route('leads.edit', $lead));
+    $response->assertRedirect(route('leads.show', $lead));
 
     expect($prospect->fresh())
         ->status->toBe('ready_to_call')

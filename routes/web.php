@@ -26,8 +26,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->only(['index', 'create', 'store', 'edit', 'update']);
     Route::get('leads/duplicates', [LeadController::class, 'duplicates'])
         ->name('leads.duplicates');
+    Route::post('leads/{lead}/activities', [LeadController::class, 'storeActivity'])
+        ->name('leads.activities.store');
+    Route::post('leads/{lead}/contacts', [LeadController::class, 'storeContact'])
+        ->name('leads.contacts.store');
+    Route::post('leads/{lead}/submit-qualification', [LeadController::class, 'submitForQualification'])
+        ->name('leads.submit-qualification');
+    Route::post('leads/{lead}/claim', [LeadController::class, 'claimForContacting'])
+        ->name('leads.claim');
+    Route::post('leads/{lead}/book-appointment', [LeadController::class, 'bookAppointment'])
+        ->name('leads.book-appointment');
+    Route::post('leads/{lead}/appointments/{appointment}/outcome', [LeadController::class, 'recordAppointmentOutcome'])
+        ->name('leads.appointments.outcome');
+    Route::post('leads/{lead}/won', [LeadController::class, 'markWon'])
+        ->name('leads.won');
+    Route::post('leads/{lead}/lost', [LeadController::class, 'markLost'])
+        ->name('leads.lost');
+    Route::post('leads/{lead}/reopen', [LeadController::class, 'reopen'])
+        ->name('leads.reopen');
     Route::resource('leads', LeadController::class)
-        ->only(['index', 'create', 'store', 'edit', 'update']);
+        ->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     Route::post('appointments/{appointment}/complete', [AppointmentController::class, 'complete'])
         ->name('appointments.complete');
     Route::resource('appointments', AppointmentController::class)
