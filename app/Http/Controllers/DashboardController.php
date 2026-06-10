@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityType;
 use App\Enums\AppointmentOutcome;
 use App\Enums\LeadStage;
+use App\Http\Requests\DashboardMetricsRequest;
 use App\Models\Activity;
 use App\Models\Appointment;
 use App\Models\Callback;
@@ -12,18 +13,14 @@ use App\Models\Lead;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(DashboardMetricsRequest $request): Response
     {
-        $validated = $request->validate([
-            'range' => ['nullable', Rule::in(['30', '90'])],
-        ]);
+        $validated = $request->validated();
         $days = (int) ($validated['range'] ?? 30);
         $rangeStart = now()->subDays($days);
         $weekStart = CarbonImmutable::now()->startOfWeek();

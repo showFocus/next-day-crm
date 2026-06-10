@@ -11,6 +11,8 @@ use App\Enums\LeadStage;
 use App\Enums\LostReason;
 use App\Enums\UserRole;
 use App\Http\Requests\BookLeadAppointmentRequest;
+use App\Http\Requests\CheckLeadDuplicatesRequest;
+use App\Http\Requests\IndexLeadsRequest;
 use App\Http\Requests\MarkLeadLostRequest;
 use App\Http\Requests\MoveLeadStageRequest;
 use App\Http\Requests\RecordAppointmentOutcomeRequest;
@@ -29,28 +31,15 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class LeadController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(IndexLeadsRequest $request): Response
     {
-        $this->authorize('viewAny', Lead::class);
-
-        $filters = $request->validate([
-            'stage' => ['nullable', Rule::enum(LeadStage::class)],
-            'category' => ['nullable', 'string', Rule::in(config('nextday.lead_categories'))],
-            'owner' => ['nullable', 'integer', 'exists:users,id'],
-            'source' => ['nullable', Rule::enum(LeadSource::class)],
-            'city' => ['nullable', 'string', 'max:255'],
-            'search' => ['nullable', 'string', 'max:255'],
-            'sort' => ['nullable', Rule::in(['business_name', 'stage', 'category', 'city', 'updated_at'])],
-            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
-            'view' => ['nullable', Rule::in(['table', 'kanban'])],
-        ]);
+        $filters = $request->validated();
 
         $sort = $filters['sort'] ?? 'updated_at';
         $direction = $filters['direction'] ?? 'desc';
@@ -405,21 +394,10 @@ class LeadController extends Controller
         return to_route('leads.index');
     }
 
-    public function duplicates(Request $request): JsonResponse
+    public function duplicates(CheckLeadDuplicatesRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'website' => ['nullable', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255'],
-            'ignore_lead' => ['nullable', 'integer', 'exists:leads,id'],
-        ]);
-
-        $ignoredLead = isset($validated['ignore_lead'])
-            ? Lead::query()->findOrFail($validated['ignore_lead'])
-            : null;
-
-        $ignoredLead
-            ? $this->authorize('update', $ignoredLead)
-            : $this->authorize('create', Lead::class);
+        $validated = $request->validated();
+        $ignoredLead = $request->ignoredLead();
 
         $normalizedDomain = Lead::normalizeWebsiteDomain($validated['website'] ?? null);
         $normalizedPhone = Lead::normalizePhone($validated['phone'] ?? null);
