@@ -68,26 +68,45 @@ class LeadStageService
         Appointment $appointment,
         AppointmentOutcome $outcome,
         ?string $notes = null,
+        ?CarbonInterface $rescheduledAt = null,
     ): Lead {
         $lead = $appointment->lead()->firstOrFail();
         $targetStage = match ($outcome) {
             AppointmentOutcome::Attended => LeadStage::Negotiation,
             AppointmentOutcome::NoShow, AppointmentOutcome::Cancelled => LeadStage::Contacting,
-            AppointmentOutcome::Rescheduled => LeadStage::AppointmentSet,
+            AppointmentOutcome::Rescheduled => null,
         };
 
-        Gate::forUser($actor)->authorize('transition', [$lead, $targetStage]);
-
         if ($outcome === AppointmentOutcome::Rescheduled) {
-            return DB::transaction(function () use ($appointment, $notes, $outcome): Lead {
+            Gate::forUser($actor)->authorize('recordAppointmentOutcome', [$lead, $appointment]);
+
+            if (! $rescheduledAt) {
+                throw ValidationException::withMessages([
+                    'rescheduled_scheduled_at' => 'Choose the new appointment date and time.',
+                ]);
+            }
+
+            return DB::transaction(function () use ($appointment, $notes, $outcome, $rescheduledAt): Lead {
                 $appointment->update([
                     'outcome' => $outcome,
                     'outcome_notes' => $notes,
                 ]);
 
+                Appointment::query()->create([
+                    'lead_id' => $appointment->lead_id,
+                    'set_by' => $appointment->set_by,
+                    'assigned_to' => $appointment->assigned_to,
+                    'scheduled_at' => $rescheduledAt,
+                    'format' => $appointment->format,
+                    'location_notes' => $appointment->location_notes,
+                    'rescheduled_from_id' => $appointment->id,
+                ]);
+
                 return $appointment->lead()->firstOrFail();
             });
         }
+
+        Gate::forUser($actor)->authorize('transition', [$lead, $targetStage]);
 
         return DB::transaction(function () use ($actor, $appointment, $lead, $notes, $outcome, $targetStage): Lead {
             $appointment->update([

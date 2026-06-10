@@ -278,6 +278,9 @@ class LeadController extends Controller
             appointment: $appointment,
             outcome: AppointmentOutcome::from($validated['outcome']),
             notes: $validated['outcome_notes'] ?? null,
+            rescheduledAt: isset($validated['rescheduled_scheduled_at'])
+                ? CarbonImmutable::parse($validated['rescheduled_scheduled_at'])->utc()
+                : null,
         );
 
         return to_route('leads.show', $lead);

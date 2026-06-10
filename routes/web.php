@@ -50,6 +50,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('leads.reopen');
     Route::resource('leads', LeadController::class)
         ->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+    Route::post('appointments/{appointment}/outcome', [AppointmentController::class, 'recordOutcome'])
+        ->name('appointments.outcome');
     Route::post('appointments/{appointment}/complete', [AppointmentController::class, 'complete'])
         ->name('appointments.complete');
     Route::resource('appointments', AppointmentController::class)

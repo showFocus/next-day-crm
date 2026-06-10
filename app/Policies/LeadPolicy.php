@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\LeadStage;
+use App\Models\Appointment;
 use App\Models\Lead;
 use App\Models\User;
 
@@ -73,6 +74,13 @@ class LeadPolicy
             LeadStage::Won => false,
             LeadStage::Lost => false,
         };
+    }
+
+    public function recordAppointmentOutcome(User $user, Lead $lead, Appointment $appointment): bool
+    {
+        return $lead->stage === LeadStage::AppointmentSet
+            && $appointment->lead_id === $lead->id
+            && $appointment->assigned_to === $user->id;
     }
 
     private function ownsProspect(User $user, Lead $lead): bool

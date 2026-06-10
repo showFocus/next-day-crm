@@ -176,6 +176,7 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
     const outcomeForm = useForm({
         outcome: 'attended',
         outcome_notes: '',
+        rescheduled_scheduled_at: '',
     });
 
     const postAction = (url: string) => {
@@ -1037,7 +1038,11 @@ function AppointmentOutcomeDialog({
 }: {
     appointment: Appointment | null;
     form: ReturnType<
-        typeof useForm<{ outcome: string; outcome_notes: string }>
+        typeof useForm<{
+            outcome: string;
+            outcome_notes: string;
+            rescheduled_scheduled_at: string;
+        }>
     >;
     onSubmit: (event: FormEvent<HTMLFormElement>) => void;
     options: Props['options'];
@@ -1083,6 +1088,25 @@ function AppointmentOutcomeDialog({
                             </SelectContent>
                         </Select>
                     </div>
+                    {form.data.outcome === 'rescheduled' && (
+                        <div className="flex flex-col gap-2">
+                            <Label>New appointment time</Label>
+                            <Input
+                                onChange={(event) =>
+                                    form.setData(
+                                        'rescheduled_scheduled_at',
+                                        event.target.value,
+                                    )
+                                }
+                                type="datetime-local"
+                                value={form.data.rescheduled_scheduled_at}
+                            />
+                            <FieldError
+                                errors={form.errors}
+                                name="rescheduled_scheduled_at"
+                            />
+                        </div>
+                    )}
                     <Textarea
                         onChange={(event) =>
                             form.setData('outcome_notes', event.target.value)

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Appointment;
 use App\Models\BusinessLead;
 use App\Models\Lead;
 use App\Models\User;
@@ -22,15 +23,19 @@ test('crm workflow index pages render scoped records', function () {
         'status' => 'ready_to_call',
     ]);
 
-    BusinessLead::factory()->create([
-        'business_name' => 'Meeting Booked Ltd',
-        'status' => 'follow_up_booked',
-    ]);
     Lead::factory()->create([
         'business_name' => 'Supplier Lead Ltd',
         'created_by' => $user->id,
         'owner_id' => $user->id,
         'stage' => 'prospect',
+    ]);
+    $fieldRep = User::factory()->fieldRep()->create();
+    $appointmentLead = Lead::factory()->appointmentSet()->create([
+        'business_name' => 'Meeting Booked Ltd',
+    ]);
+    Appointment::factory()->upcoming()->create([
+        'lead_id' => $appointmentLead->id,
+        'assigned_to' => $fieldRep->id,
     ]);
 
     $this->actingAs($user)
@@ -49,13 +54,13 @@ test('crm workflow index pages render scoped records', function () {
             ->has('leads', 1)
             ->where('leads.0.business_name', 'Supplier Lead Ltd'));
 
-    $this->actingAs($user)
+    $this->actingAs($fieldRep)
         ->get(route('appointments.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('appointments/index')
-            ->has('appointments', 1)
-            ->where('appointments.0.business_name', 'Meeting Booked Ltd'));
+            ->has('groups.0.appointments', 1)
+            ->where('groups.0.appointments.0.lead.business_name', 'Meeting Booked Ltd'));
 });
 
 test('crm workflow create pages render', function (string $route, string $component) {

@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\AppointmentOutcome;
+use App\Models\Appointment;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +11,14 @@ class RecordAppointmentOutcomeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('view', $this->route('lead')) ?? false;
+        $appointment = $this->route('appointment');
+        $user = $this->user();
+
+        if (! $user || ! $appointment instanceof Appointment) {
+            return false;
+        }
+
+        return $user->isAdmin() || $appointment->assigned_to === $user->id;
     }
 
     /**
@@ -18,8 +27,13 @@ class RecordAppointmentOutcomeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'outcome' => ['required', Rule::in(['attended', 'no_show', 'rescheduled', 'cancelled'])],
+            'outcome' => ['required', Rule::enum(AppointmentOutcome::class)],
             'outcome_notes' => ['nullable', 'string'],
+            'rescheduled_scheduled_at' => [
+                Rule::requiredIf(fn (): bool => $this->string('outcome')->toString() === AppointmentOutcome::Rescheduled->value),
+                'nullable',
+                'date',
+            ],
         ];
     }
 }
