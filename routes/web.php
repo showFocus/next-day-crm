@@ -3,7 +3,6 @@
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LeadController;
-use App\Http\Controllers\ProspectController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -31,11 +30,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('users/{user}', [UserController::class, 'update'])
         ->middleware('can:manageUsers')
         ->name('users.update');
-    Route::redirect('business-leads', 'prospects')->name('business-leads.index');
-    Route::post('prospects/{prospect}/convert-to-lead', [ProspectController::class, 'convertToLead'])
-        ->name('prospects.convert-to-lead');
-    Route::resource('prospects', ProspectController::class)
-        ->only(['index', 'create', 'store', 'edit', 'update']);
     Route::get('leads/duplicates', [LeadController::class, 'duplicates'])
         ->name('leads.duplicates');
     Route::post('leads/{lead}/activities', [LeadController::class, 'storeActivity'])
@@ -64,10 +58,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     Route::post('appointments/{appointment}/outcome', [AppointmentController::class, 'recordOutcome'])
         ->name('appointments.outcome');
-    Route::post('appointments/{appointment}/complete', [AppointmentController::class, 'complete'])
-        ->name('appointments.complete');
     Route::resource('appointments', AppointmentController::class)
-        ->only(['index', 'create', 'store', 'edit', 'update']);
+        ->only(['index']);
 });
 
 require __DIR__.'/settings.php';
