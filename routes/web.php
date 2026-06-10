@@ -48,6 +48,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('leads.lost');
     Route::post('leads/{lead}/reopen', [LeadController::class, 'reopen'])
         ->name('leads.reopen');
+    Route::post('leads/{lead}/move-stage', [LeadController::class, 'moveStage'])
+        ->name('leads.move-stage');
     Route::resource('leads', LeadController::class)
         ->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     Route::post('appointments/{appointment}/outcome', [AppointmentController::class, 'recordOutcome'])

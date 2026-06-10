@@ -22,6 +22,8 @@ test('prospectors can submit valid prospects for qualification', function () {
     $prospector = User::factory()->create();
     $lead = Lead::factory()->prospect()->create([
         'created_by' => $prospector->id,
+        'phone' => '020 7946 0000',
+        'normalized_phone' => '02079460000',
         'owner_id' => $prospector->id,
     ]);
     Contact::factory()->decisionMaker()->create(['lead_id' => $lead->id]);

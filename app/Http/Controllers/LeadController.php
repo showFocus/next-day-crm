@@ -12,6 +12,7 @@ use App\Enums\LostReason;
 use App\Enums\UserRole;
 use App\Http\Requests\BookLeadAppointmentRequest;
 use App\Http\Requests\MarkLeadLostRequest;
+use App\Http\Requests\MoveLeadStageRequest;
 use App\Http\Requests\RecordAppointmentOutcomeRequest;
 use App\Http\Requests\StoreLeadActivityRequest;
 use App\Http\Requests\StoreLeadContactRequest;
@@ -46,6 +47,7 @@ class LeadController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'sort' => ['nullable', Rule::in(['business_name', 'stage', 'category', 'city', 'updated_at'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
+            'view' => ['nullable', Rule::in(['table', 'kanban'])],
         ]);
 
         $sort = $filters['sort'] ?? 'updated_at';
@@ -62,6 +64,7 @@ class LeadController extends Controller
                 'search' => $filters['search'] ?? '',
                 'sort' => $sort,
                 'direction' => $direction,
+                'view' => $filters['view'] ?? 'table',
             ],
             'leads' => Lead::query()
                 ->with(['owner:id,name', 'creator:id,name'])
@@ -315,6 +318,23 @@ class LeadController extends Controller
         $stageService->reopen($request->user(), $lead);
 
         return to_route('leads.show', $lead);
+    }
+
+    public function moveStage(MoveLeadStageRequest $request, Lead $lead, LeadStageService $stageService): RedirectResponse
+    {
+        $targetStage = LeadStage::from($request->validated('stage'));
+
+        match ($targetStage) {
+            LeadStage::Qualified => $stageService->submitForQualification($request->user(), $lead),
+            LeadStage::Contacting => $stageService->claimForContacting($request->user(), $lead),
+            LeadStage::Won => $stageService->markWon($request->user(), $lead),
+            LeadStage::Prospect => $stageService->reopen($request->user(), $lead),
+            default => throw ValidationException::withMessages([
+                'stage' => 'This stage change needs extra details. Open the lead to continue.',
+            ]),
+        };
+
+        return to_route('leads.index');
     }
 
     public function duplicates(Request $request): JsonResponse
