@@ -19,6 +19,7 @@ use App\Http\Requests\StoreLeadContactRequest;
 use App\Http\Requests\StoreLeadRequest;
 use App\Http\Requests\UpdateLeadRequest;
 use App\Models\Appointment;
+use App\Models\Contact;
 use App\Models\Lead;
 use App\Models\User;
 use App\Services\LeadStageService;
@@ -267,6 +268,23 @@ class LeadController extends Controller
         $validated = $request->validated();
 
         $lead->contacts()->create([
+            'name' => $validated['name'],
+            'role_title' => $validated['role_title'] ?? null,
+            'phone' => $validated['phone'] ?? null,
+            'email' => $validated['email'] ?? null,
+            'is_decision_maker' => $validated['is_decision_maker'] ?? false,
+        ]);
+
+        return to_route('leads.show', $lead);
+    }
+
+    public function updateContact(StoreLeadContactRequest $request, Lead $lead, Contact $contact): RedirectResponse
+    {
+        abort_unless($contact->lead_id === $lead->id, 404);
+
+        $validated = $request->validated();
+
+        $contact->update([
             'name' => $validated['name'],
             'role_title' => $validated['role_title'] ?? null,
             'phone' => $validated['phone'] ?? null,

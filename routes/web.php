@@ -42,6 +42,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('leads.activities.store');
     Route::post('leads/{lead}/contacts', [LeadController::class, 'storeContact'])
         ->name('leads.contacts.store');
+    Route::put('leads/{lead}/contacts/{contact}', [LeadController::class, 'updateContact'])
+        ->name('leads.contacts.update');
     Route::post('leads/{lead}/submit-qualification', [LeadController::class, 'submitForQualification'])
         ->name('leads.submit-qualification');
     Route::post('leads/{lead}/claim', [LeadController::class, 'claimForContacting'])

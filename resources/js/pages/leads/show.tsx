@@ -525,6 +525,7 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
                             actions={actions}
                             contactForm={contactForm}
                             contacts={lead.contacts}
+                            leadId={lead.id}
                             onSubmit={submitContact}
                             open={contactOpen}
                             setOpen={setContactOpen}
@@ -839,6 +840,7 @@ function ContactsCard({
     actions,
     contactForm,
     contacts,
+    leadId,
     onSubmit,
     open,
     setOpen,
@@ -854,10 +856,53 @@ function ContactsCard({
         }>
     >;
     contacts: Contact[];
+    leadId: number;
     onSubmit: (event: FormEvent<HTMLFormElement>) => void;
     open: boolean;
     setOpen: (open: boolean) => void;
 }) {
+    const [editOpen, setEditOpen] = useState(false);
+    const [editingContact, setEditingContact] = useState<Contact | null>(null);
+    const editForm = useForm({
+        name: '',
+        role_title: '',
+        phone: '',
+        email: '',
+        is_decision_maker: false,
+    });
+
+    const editContact = (contact: Contact) => {
+        setEditingContact(contact);
+        editForm.clearErrors();
+        editForm.setData({
+            name: contact.name,
+            role_title: contact.role_title ?? '',
+            phone: contact.phone ?? '',
+            email: contact.email ?? '',
+            is_decision_maker: contact.is_decision_maker,
+        });
+        setEditOpen(true);
+    };
+
+    const submitEdit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        if (!editingContact) {
+            return;
+        }
+
+        editForm.put(
+            LeadController.updateContact.url([leadId, editingContact.id]),
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setEditOpen(false);
+                    setEditingContact(null);
+                },
+            },
+        );
+    };
+
     return (
         <Card>
             <CardHeader className="flex-row items-center justify-between">
@@ -958,11 +1003,24 @@ function ContactsCard({
                     <div className="rounded-md border p-3" key={contact.id}>
                         <div className="flex items-center justify-between gap-2">
                             <div className="font-medium">{contact.name}</div>
-                            {contact.is_decision_maker && (
-                                <Badge variant="secondary">
-                                    Decision maker
-                                </Badge>
-                            )}
+                            <div className="flex items-center gap-2">
+                                {contact.is_decision_maker && (
+                                    <Badge variant="secondary">
+                                        Decision maker
+                                    </Badge>
+                                )}
+                                {actions.addContact && (
+                                    <Button
+                                        onClick={() => editContact(contact)}
+                                        size="sm"
+                                        type="button"
+                                        variant="ghost"
+                                    >
+                                        <Pencil data-icon="inline-start" />
+                                        Edit
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                         <p className="text-sm text-muted-foreground">
                             {contact.role_title ?? 'Contact'}
@@ -979,6 +1037,80 @@ function ContactsCard({
                     </p>
                 )}
             </CardContent>
+            <Dialog
+                onOpenChange={(nextOpen) => {
+                    setEditOpen(nextOpen);
+
+                    if (!nextOpen) {
+                        setEditingContact(null);
+                    }
+                }}
+                open={editOpen}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Edit contact</DialogTitle>
+                        <DialogDescription>
+                            Update the person tied to this lead.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form className="flex flex-col gap-4" onSubmit={submitEdit}>
+                        <Input
+                            onChange={(event) =>
+                                editForm.setData('name', event.target.value)
+                            }
+                            placeholder="Name"
+                            value={editForm.data.name}
+                        />
+                        <FieldError errors={editForm.errors} name="name" />
+                        <Input
+                            onChange={(event) =>
+                                editForm.setData(
+                                    'role_title',
+                                    event.target.value,
+                                )
+                            }
+                            placeholder="Role"
+                            value={editForm.data.role_title}
+                        />
+                        <Input
+                            onChange={(event) =>
+                                editForm.setData('phone', event.target.value)
+                            }
+                            placeholder="Phone"
+                            value={editForm.data.phone}
+                        />
+                        <Input
+                            onChange={(event) =>
+                                editForm.setData('email', event.target.value)
+                            }
+                            placeholder="Email"
+                            type="email"
+                            value={editForm.data.email}
+                        />
+                        <label className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                checked={editForm.data.is_decision_maker}
+                                onCheckedChange={(checked) =>
+                                    editForm.setData(
+                                        'is_decision_maker',
+                                        checked === true,
+                                    )
+                                }
+                            />
+                            Decision maker
+                        </label>
+                        <DialogFooter>
+                            <Button
+                                disabled={editForm.processing}
+                                type="submit"
+                            >
+                                Save contact
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </Card>
     );
 }

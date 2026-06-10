@@ -89,6 +89,56 @@ test('contacts can be added from lead detail', function () {
     ]);
 });
 
+test('contacts can be edited from lead detail', function () {
+    $prospector = User::factory()->create();
+    $lead = Lead::factory()->prospect()->create([
+        'created_by' => $prospector->id,
+        'owner_id' => $prospector->id,
+    ]);
+    $contact = Contact::factory()->create([
+        'lead_id' => $lead->id,
+        'name' => 'Old Contact',
+        'is_decision_maker' => false,
+    ]);
+
+    $this->actingAs($prospector)
+        ->put(route('leads.contacts.update', [$lead, $contact]), [
+            'name' => 'Updated Owner',
+            'role_title' => 'Founder',
+            'phone' => '020 7946 0555',
+            'email' => 'founder@example.com',
+            'is_decision_maker' => true,
+        ])
+        ->assertRedirect(route('leads.show', $lead));
+
+    expect($contact->refresh())
+        ->name->toBe('Updated Owner')
+        ->role_title->toBe('Founder')
+        ->phone->toBe('020 7946 0555')
+        ->email->toBe('founder@example.com')
+        ->is_decision_maker->toBeTrue();
+});
+
+test('contact updates must belong to the lead route', function () {
+    $prospector = User::factory()->create();
+    $lead = Lead::factory()->prospect()->create([
+        'created_by' => $prospector->id,
+        'owner_id' => $prospector->id,
+    ]);
+    $otherLead = Lead::factory()->prospect()->create([
+        'created_by' => $prospector->id,
+        'owner_id' => $prospector->id,
+    ]);
+    $contact = Contact::factory()->create(['lead_id' => $otherLead->id]);
+
+    $this->actingAs($prospector)
+        ->put(route('leads.contacts.update', [$lead, $contact]), [
+            'name' => 'Wrong Lead',
+            'is_decision_maker' => true,
+        ])
+        ->assertNotFound();
+});
+
 test('setters can book appointments atomically from contacting leads', function () {
     $setter = User::factory()->setter()->create();
     $fieldRep = User::factory()->fieldRep()->create();
