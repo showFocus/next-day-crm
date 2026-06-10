@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ActivityType;
 use App\Enums\AppointmentOutcome;
 use App\Enums\LeadStage;
 use App\Models\Appointment;
@@ -56,6 +57,46 @@ test('admins see open appointments across field reps', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('appointments/index')
             ->has('groups.0.appointments', 2));
+});
+
+test('field reps see unassigned open appointments in the claim pool', function () {
+    $fieldRep = User::factory()->fieldRep()->create();
+    $setter = User::factory()->setter()->create();
+    $lead = Lead::factory()->appointmentSet()->create(['owner_id' => $setter->id]);
+    $appointment = Appointment::factory()->upcoming()->create([
+        'lead_id' => $lead->id,
+        'set_by' => $setter->id,
+        'assigned_to' => null,
+        'scheduled_at' => now()->addDay()->setTime(10, 30),
+    ]);
+
+    $this->actingAs($fieldRep)
+        ->get(route('appointments.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('appointments/index')
+            ->where('groups.0.appointments.0.id', $appointment->id)
+            ->where('groups.0.appointments.0.can_claim', true)
+            ->where('groups.0.appointments.0.can_record_outcome', false));
+});
+
+test('field reps can claim unassigned appointments before recording outcomes', function () {
+    $fieldRep = User::factory()->fieldRep()->create();
+    $setter = User::factory()->setter()->create();
+    $lead = Lead::factory()->appointmentSet()->create(['owner_id' => $setter->id]);
+    $appointment = Appointment::factory()->upcoming()->create([
+        'lead_id' => $lead->id,
+        'set_by' => $setter->id,
+        'assigned_to' => null,
+    ]);
+
+    $this->actingAs($fieldRep)
+        ->post(route('appointments.claim', $appointment))
+        ->assertRedirect(route('appointments.index'));
+
+    expect($appointment->fresh())
+        ->assigned_to->toBe($fieldRep->id)
+        ->and($lead->activities()->where('type', ActivityType::Assignment)->exists())->toBeTrue();
 });
 
 test('attended outcomes move appointment set leads to negotiation', function () {
@@ -129,7 +170,7 @@ test('rescheduled outcomes create a linked replacement appointment', function ()
         ->and(Appointment::query()->where('rescheduled_from_id', $appointment->id)->exists())->toBeTrue();
 });
 
-test('other field reps cannot record outcomes for unassigned appointments', function () {
+test('other field reps cannot record outcomes for assigned appointments', function () {
     $assignedFieldRep = User::factory()->fieldRep()->create();
     $otherFieldRep = User::factory()->fieldRep()->create();
     $appointment = Appointment::factory()->upcoming()->create([
@@ -137,6 +178,21 @@ test('other field reps cannot record outcomes for unassigned appointments', func
     ]);
 
     $this->actingAs($otherFieldRep)
+        ->post(route('appointments.outcome', $appointment), [
+            'outcome' => 'attended',
+        ])
+        ->assertForbidden();
+
+    expect($appointment->fresh()->outcome)->toBeNull();
+});
+
+test('field reps cannot record outcomes for unassigned appointments before claiming them', function () {
+    $fieldRep = User::factory()->fieldRep()->create();
+    $appointment = Appointment::factory()->upcoming()->create([
+        'assigned_to' => null,
+    ]);
+
+    $this->actingAs($fieldRep)
         ->post(route('appointments.outcome', $appointment), [
             'outcome' => 'attended',
         ])

@@ -93,13 +93,12 @@ test('qualified leads can be marked lost by setters', function () {
 
 test('setters can book appointments from contacting leads', function () {
     $setter = User::factory()->setter()->create();
-    $fieldRep = User::factory()->fieldRep()->create();
     $lead = Lead::factory()->contacting()->create(['owner_id' => $setter->id]);
 
     $appointment = stageService()->bookAppointment(
         actor: $setter,
         lead: $lead,
-        fieldRep: $fieldRep,
+        fieldRep: null,
         scheduledAt: now()->addDay(),
         format: AppointmentFormat::InPerson,
         locationNotes: 'Supplier showroom.',
@@ -108,7 +107,7 @@ test('setters can book appointments from contacting leads', function () {
     expect($appointment)
         ->lead_id->toBe($lead->id)
         ->set_by->toBe($setter->id)
-        ->assigned_to->toBe($fieldRep->id)
+        ->assigned_to->toBeNull()
         ->format->toBe(AppointmentFormat::InPerson)
         ->and($lead->fresh()->stage)->toBe(LeadStage::AppointmentSet)
         ->and($lead->fresh()->owner_id)->toBe($setter->id);

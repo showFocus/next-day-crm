@@ -58,6 +58,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     Route::post('appointments/{appointment}/outcome', [AppointmentController::class, 'recordOutcome'])
         ->name('appointments.outcome');
+    Route::post('appointments/{appointment}/claim', [AppointmentController::class, 'claim'])
+        ->name('appointments.claim');
     Route::resource('appointments', AppointmentController::class)
         ->only(['index']);
 });

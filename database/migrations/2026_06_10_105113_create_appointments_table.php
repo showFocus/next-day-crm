@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('lead_id')->constrained()->cascadeOnDelete();
             $table->foreignId('set_by')->constrained('users')->restrictOnDelete();
-            $table->foreignId('assigned_to')->constrained('users')->restrictOnDelete();
+            $table->foreignId('assigned_to')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamp('scheduled_at')->index();
             $table->string('format');
             $table->text('location_notes')->nullable();

@@ -1,8 +1,17 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { CalendarDays, CheckCircle2, MapPin, PhoneCall } from 'lucide-react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import {
+    CalendarDays,
+    CheckCircle2,
+    MapPin,
+    PhoneCall,
+    UserCheck,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { recordOutcome } from '@/actions/App/Http/Controllers/AppointmentController';
+import {
+    claim,
+    recordOutcome,
+} from '@/actions/App/Http/Controllers/AppointmentController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -56,6 +65,8 @@ type Appointment = {
     format: string;
     format_label: string;
     location_notes: string | null;
+    can_claim: boolean;
+    can_record_outcome: boolean;
     set_by_name: string | null;
     assigned_to_name: string | null;
     lead: AppointmentLead;
@@ -71,6 +82,7 @@ type Props = {
     defaultOutcome: string;
     groups: AppointmentGroup[];
     outcomes: Option[];
+    rescheduledOutcome: string;
 };
 
 function FieldError({
@@ -92,6 +104,7 @@ export default function AppointmentsIndex({
     defaultOutcome,
     groups,
     outcomes,
+    rescheduledOutcome,
 }: Props) {
     const [selectedAppointment, setSelectedAppointment] =
         useState<Appointment | null>(null);
@@ -115,6 +128,10 @@ export default function AppointmentsIndex({
                 setSelectedAppointment(null);
             },
         });
+    };
+
+    const claimAppointment = (appointment: Appointment) => {
+        router.post(claim.url(appointment.id), {}, { preserveScroll: true });
     };
 
     return (
@@ -246,7 +263,7 @@ export default function AppointmentsIndex({
                                                         'Unknown'}{' '}
                                                     for{' '}
                                                     {appointment.assigned_to_name ??
-                                                        'Unassigned'}
+                                                        'field-rep pool'}
                                                 </p>
                                             </div>
                                             <div className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
@@ -264,18 +281,34 @@ export default function AppointmentsIndex({
                                                         Open lead
                                                     </Link>
                                                 </Button>
-                                                <Button
-                                                    onClick={() =>
-                                                        setSelectedAppointment(
-                                                            appointment,
-                                                        )
-                                                    }
-                                                    size="sm"
-                                                    type="button"
-                                                >
-                                                    <CheckCircle2 data-icon="inline-start" />
-                                                    Outcome
-                                                </Button>
+                                                {appointment.can_claim && (
+                                                    <Button
+                                                        onClick={() =>
+                                                            claimAppointment(
+                                                                appointment,
+                                                            )
+                                                        }
+                                                        size="sm"
+                                                        type="button"
+                                                    >
+                                                        <UserCheck data-icon="inline-start" />
+                                                        Claim
+                                                    </Button>
+                                                )}
+                                                {appointment.can_record_outcome && (
+                                                    <Button
+                                                        onClick={() =>
+                                                            setSelectedAppointment(
+                                                                appointment,
+                                                            )
+                                                        }
+                                                        size="sm"
+                                                        type="button"
+                                                    >
+                                                        <CheckCircle2 data-icon="inline-start" />
+                                                        Outcome
+                                                    </Button>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -329,7 +362,7 @@ export default function AppointmentsIndex({
                             </Select>
                             <FieldError errors={form.errors} name="outcome" />
                         </div>
-                        {form.data.outcome === 'rescheduled' && (
+                        {form.data.outcome === rescheduledOutcome && (
                             <div className="flex flex-col gap-2">
                                 <Label>New appointment time</Label>
                                 <Input

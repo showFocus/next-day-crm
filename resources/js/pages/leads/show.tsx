@@ -52,11 +52,6 @@ type Option = {
     label: string;
 };
 
-type UserOption = {
-    id: number;
-    name: string;
-};
-
 type Contact = {
     id: number;
     name: string;
@@ -82,6 +77,7 @@ type Appointment = {
     location_notes: string | null;
     outcome: string | null;
     outcome_label: string | null;
+    can_record_outcome: boolean;
     set_by_name: string | null;
     assigned_to_name: string | null;
 };
@@ -131,10 +127,10 @@ type Props = {
             callbackRequestedOutcome: string;
             appointmentFormat: string;
             appointmentOutcome: string;
+            rescheduledAppointmentOutcome: string;
         };
         lostReasons: Option[];
     };
-    fieldReps: UserOption[];
     actions: Actions;
 };
 
@@ -150,7 +146,7 @@ function FieldError({
     ) : null;
 }
 
-export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
+export default function LeadShow({ actions, lead, options }: Props) {
     const [contactOpen, setContactOpen] = useState(false);
     const [appointmentOpen, setAppointmentOpen] = useState(false);
     const [lostOpen, setLostOpen] = useState(false);
@@ -172,7 +168,6 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
         is_decision_maker: false,
     });
     const appointmentForm = useForm({
-        assigned_to: '',
         scheduled_at: '',
         format: options.defaults.appointmentFormat,
         location_notes: '',
@@ -334,7 +329,6 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
                         )}
                         {actions.bookAppointment && (
                             <BookAppointmentDialog
-                                fieldReps={fieldReps}
                                 form={appointmentForm}
                                 onSubmit={submitAppointment}
                                 open={appointmentOpen}
@@ -559,17 +553,14 @@ export default function LeadShow({ actions, fieldReps, lead, options }: Props) {
 }
 
 function BookAppointmentDialog({
-    fieldReps,
     form,
     onSubmit,
     open,
     options,
     setOpen,
 }: {
-    fieldReps: UserOption[];
     form: ReturnType<
         typeof useForm<{
-            assigned_to: string;
             scheduled_at: string;
             format: string;
             location_notes: string;
@@ -592,36 +583,10 @@ function BookAppointmentDialog({
                 <DialogHeader>
                     <DialogTitle>Book appointment</DialogTitle>
                     <DialogDescription>
-                        Assign a field rep and date.
+                        Add it to the field-rep appointment pool.
                     </DialogDescription>
                 </DialogHeader>
                 <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-                    <div className="flex flex-col gap-2">
-                        <Label>Field rep</Label>
-                        <Select
-                            onValueChange={(value) =>
-                                form.setData('assigned_to', value)
-                            }
-                            value={form.data.assigned_to}
-                        >
-                            <SelectTrigger className="w-full">
-                                <SelectValue placeholder="Choose rep" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    {fieldReps.map((rep) => (
-                                        <SelectItem
-                                            key={rep.id}
-                                            value={String(rep.id)}
-                                        >
-                                            {rep.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                        <FieldError errors={form.errors} name="assigned_to" />
-                    </div>
                     <div className="flex flex-col gap-2">
                         <Label htmlFor="scheduled_at">Date and time</Label>
                         <Input
@@ -1149,25 +1114,26 @@ function AppointmentsCard({
                             </Badge>
                         </div>
                         <p className="text-sm text-muted-foreground">
-                            {appointment.assigned_to_name} · set by{' '}
-                            {appointment.set_by_name}
+                            {appointment.assigned_to_name ?? 'Field-rep pool'} ·
+                            set by {appointment.set_by_name}
                         </p>
                         {appointment.location_notes && (
                             <p className="mt-2 text-sm">
                                 {appointment.location_notes}
                             </p>
                         )}
-                        {!appointment.outcome && (
-                            <Button
-                                className="mt-3"
-                                onClick={() => onRecordOutcome(appointment)}
-                                size="sm"
-                                type="button"
-                                variant="outline"
-                            >
-                                Record outcome
-                            </Button>
-                        )}
+                        {!appointment.outcome &&
+                            appointment.can_record_outcome && (
+                                <Button
+                                    className="mt-3"
+                                    onClick={() => onRecordOutcome(appointment)}
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    Record outcome
+                                </Button>
+                            )}
                     </div>
                 ))}
                 {appointments.length === 0 && (
@@ -1239,7 +1205,8 @@ function AppointmentOutcomeDialog({
                             </SelectContent>
                         </Select>
                     </div>
-                    {form.data.outcome === 'rescheduled' && (
+                    {form.data.outcome ===
+                        options.defaults.rescheduledAppointmentOutcome && (
                         <div className="flex flex-col gap-2">
                             <Label>New appointment time</Label>
                             <Input

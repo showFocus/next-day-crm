@@ -141,12 +141,10 @@ test('contact updates must belong to the lead route', function () {
 
 test('setters can book appointments atomically from contacting leads', function () {
     $setter = User::factory()->setter()->create();
-    $fieldRep = User::factory()->fieldRep()->create();
     $lead = Lead::factory()->contacting()->create(['owner_id' => $setter->id]);
 
     $this->actingAs($setter)
         ->post(route('leads.book-appointment', $lead), [
-            'assigned_to' => $fieldRep->id,
             'scheduled_at' => now()->addDay()->format('Y-m-d H:i:s'),
             'format' => 'in_person',
             'location_notes' => 'Supplier showroom.',
@@ -156,7 +154,13 @@ test('setters can book appointments atomically from contacting leads', function 
     expect($lead->fresh())
         ->stage->toBe(LeadStage::AppointmentSet)
         ->owner_id->toBe($setter->id)
-        ->and($lead->appointments()->where('assigned_to', $fieldRep->id)->exists())->toBeTrue();
+        ->and($lead->appointments()->whereNull('assigned_to')->exists())->toBeTrue();
+
+    $this->actingAs($setter)
+        ->get(route('leads.show', $lead))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('lead.appointments.0.can_record_outcome', false));
 });
 
 test('attended appointment outcomes move leads into negotiation', function () {

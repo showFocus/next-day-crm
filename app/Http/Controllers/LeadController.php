@@ -149,7 +149,7 @@ class LeadController extends Controller
         return to_route('leads.index');
     }
 
-    public function show(Lead $lead): Response
+    public function show(Request $request, Lead $lead): Response
     {
         $this->authorize('view', $lead);
 
@@ -164,10 +164,9 @@ class LeadController extends Controller
             ->loadCount(['contacts', 'activities', 'appointments']);
 
         return Inertia::render('leads/show', [
-            'lead' => $this->leadDetailPayload($lead),
+            'lead' => $this->leadDetailPayload($lead, $request->user()),
             'options' => $this->options(),
-            'fieldReps' => $this->fieldReps(),
-            'actions' => $this->actionPayload($lead, request()->user()),
+            'actions' => $this->actionPayload($lead, $request->user()),
         ]);
     }
 
@@ -309,7 +308,9 @@ class LeadController extends Controller
     public function bookAppointment(BookLeadAppointmentRequest $request, Lead $lead, LeadStageService $stageService): RedirectResponse
     {
         $validated = $request->validated();
-        $fieldRep = User::query()->findOrFail($validated['assigned_to']);
+        $fieldRep = isset($validated['assigned_to'])
+            ? User::query()->findOrFail($validated['assigned_to'])
+            : null;
 
         $stageService->bookAppointment(
             actor: $request->user(),
@@ -447,6 +448,7 @@ class LeadController extends Controller
                 'callbackRequestedOutcome' => CallOutcome::CallbackRequested->value,
                 'appointmentFormat' => AppointmentFormat::Call->value,
                 'appointmentOutcome' => AppointmentOutcome::Attended->value,
+                'rescheduledAppointmentOutcome' => AppointmentOutcome::Rescheduled->value,
                 'leadSource' => LeadSource::OnlineResearch->value,
             ],
             'kanbanTransitions' => [
@@ -464,23 +466,6 @@ class LeadController extends Controller
     private function owners(): array
     {
         return User::query()
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (User $user): array => [
-                'id' => $user->id,
-                'name' => $user->name,
-            ])
-            ->all();
-    }
-
-    /**
-     * @return array<int, array{id: int, name: string}>
-     */
-    private function fieldReps(): array
-    {
-        return User::query()
-            ->where('role', UserRole::FieldRep)
-            ->where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (User $user): array => [
@@ -525,7 +510,7 @@ class LeadController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function leadDetailPayload(Lead $lead): array
+    private function leadDetailPayload(Lead $lead, ?User $user): array
     {
         return [
             ...$this->leadPayload($lead),
@@ -566,6 +551,8 @@ class LeadController extends Controller
                 'outcome' => $appointment->outcome?->value,
                 'outcome_label' => $appointment->outcome ? str($appointment->outcome->value)->replace('_', ' ')->title()->toString() : null,
                 'outcome_notes' => $appointment->outcome_notes,
+                'can_record_outcome' => $appointment->assigned_to !== null
+                    && ($user?->can('recordAppointmentOutcome', [$lead, $appointment]) ?? false),
                 'set_by_name' => $appointment->setter?->name,
                 'assigned_to_name' => $appointment->assignee?->name,
             ])->all(),

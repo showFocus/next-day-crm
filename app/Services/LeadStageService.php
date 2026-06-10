@@ -40,7 +40,7 @@ class LeadStageService
     public function bookAppointment(
         User $actor,
         Lead $lead,
-        User $fieldRep,
+        ?User $fieldRep,
         CarbonInterface $scheduledAt,
         AppointmentFormat $format,
         ?string $locationNotes = null,
@@ -51,7 +51,7 @@ class LeadStageService
             $appointment = Appointment::query()->create([
                 'lead_id' => $lead->id,
                 'set_by' => $actor->id,
-                'assigned_to' => $fieldRep->id,
+                'assigned_to' => $fieldRep?->id,
                 'scheduled_at' => $scheduledAt,
                 'format' => $format,
                 'location_notes' => $locationNotes,
@@ -109,6 +109,12 @@ class LeadStageService
         Gate::forUser($actor)->authorize('transition', [$lead, $targetStage]);
 
         return DB::transaction(function () use ($actor, $appointment, $lead, $notes, $outcome, $targetStage): Lead {
+            if (! $appointment->assigned_to) {
+                throw ValidationException::withMessages([
+                    'assigned_to' => 'A field rep must claim the appointment before recording the outcome.',
+                ]);
+            }
+
             $appointment->update([
                 'outcome' => $outcome,
                 'outcome_notes' => $notes,
